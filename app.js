@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202611252201'
-import { createApi } from './api.js?v=202611252201'
-import { createDemoApi } from './demo.js?v=202611252201'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202611301909'
+import { createApi } from './api.js?v=202611301909'
+import { createDemoApi } from './demo.js?v=202611301909'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -27,7 +27,7 @@ async function checkUpdate () {
 
 let sb = null
 let api = null
-const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], email: '' }
+const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
@@ -95,7 +95,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611252201" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -119,7 +119,7 @@ async function authGate () {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611252201" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -165,7 +165,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611252201" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -192,7 +192,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611252201" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -217,6 +217,7 @@ async function main () {
 }
 
 async function refresh () {
+  state.allTx = null   // la ricerca ricarica i dati aggiornati
   await guard(async () => {
     const [cats, inbox] = await Promise.all([api.categories(), api.inbox()])
     state.cats = cats
@@ -232,55 +233,83 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611252201" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
-    <button class="add" data-act="add">Aggiungi spesa</button>`
+    ${state.view === 'mese' && state.selecting
+      ? '<div class="selbar"><button class="primary" data-act="sel-delete" disabled>Seleziona le spese</button></div>'
+      : '<button class="add" data-act="add">Aggiungi spesa</button>'}`
   const v = $app.querySelector('#view')
   await guard(() => VIEWS[state.view](v))
+  updateSelBar()
 }
 
 const VIEWS = {
   async mese (v) {
     const y = state.month.getFullYear(); const m = state.month.getMonth()
-    const tx = await api.month(iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0)))
-    tx.forEach(t => state.tx.set(t.id, t))
-    const total = tx.reduce((s, t) => s + Number(t.amount), 0)
-    const spent = new Map()
-    tx.forEach(t => spent.set(t.category_id, (spent.get(t.category_id) || 0) + Number(t.amount)))
+    const from = iso(new Date(y, m, 1)); const to = iso(new Date(y, m + 1, 0))
+    // carica anche il mese prima, per il confronto
+    const both = await api.month(iso(new Date(y, m - 1, 1)), to)
+    both.forEach(t => state.tx.set(t.id, t))
+    const tx = both.filter(t => t.occurred_on >= from)
+    // mese in corso: confronto con lo stesso periodo del mese prima (1..oggi), non con il mese intero
+    const now = new Date()
+    const isCurrent = y === now.getFullYear() && m === now.getMonth()
+    const prevLast = isCurrent ? iso(new Date(y, m - 1, Math.min(now.getDate(), new Date(y, m, 0).getDate()))) : iso(new Date(y, m, 0))
+    const prev = both.filter(t => t.occurred_on < from && t.occurred_on <= prevLast)
+    const prevName = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long' })
+    const prevShort = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'short' })
+    state.monthIds = tx.map(t => t.id)
+
+    const sum = (list) => list.reduce((s, t) => s + Number(t.amount), 0)
+    const byCat = (list) => { const mp = new Map(); list.forEach(t => mp.set(t.category_id, (mp.get(t.category_id) || 0) + Number(t.amount))); return mp }
+    const total = sum(tx); const prevTotal = sum(prev)
+    const spent = byCat(tx); const prevSpent = byCat(prev)
     const budgetTotal = activeCats().reduce((s, c) => s + (Number(c.budget) || 0), 0)
     const rows = state.cats
-      .filter(c => spent.get(c.id) || (!c.archived && Number(c.budget)))
-      .map(c => ({ id: c.id, name: c.name, spent: spent.get(c.id) || 0, budget: Number(c.budget) || 0 }))
-    if (spent.get(null)) rows.push({ id: null, name: 'Da categorizzare', spent: spent.get(null), budget: 0 })
-    rows.sort((a, b) => b.spent - a.spent)
+      .filter(c => spent.get(c.id) || prevSpent.get(c.id) || (!c.archived && Number(c.budget)))
+      .map(c => ({ id: c.id, name: c.name, spent: spent.get(c.id) || 0, prev: prevSpent.get(c.id) || 0, budget: Number(c.budget) || 0 }))
+    if (spent.get(null) || prevSpent.get(null)) rows.push({ id: null, name: 'Da categorizzare', spent: spent.get(null) || 0, prev: prevSpent.get(null) || 0, budget: 0 })
+    rows.sort((a, b) => b.spent - a.spent || b.prev - a.prev)
 
     const days = new Map()
     tx.forEach(t => { if (!days.has(t.occurred_on)) days.set(t.occurred_on, []); days.get(t.occurred_on).push(t) })
     const pending = state.inbox.length
     const label = state.month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
+    const sel = state.selecting
 
     v.innerHTML = `
       <div class="month-nav">
         <button data-act="prev">Prec.</button><h2>${esc(label)}</h2><button data-act="next">Succ.</button>
       </div>
-      <div class="summary">
-        <div><span>Speso</span><strong>${money(total)}</strong></div>
-        <div><span>Budget</span><strong>${budgetTotal ? money(budgetTotal) : '—'}</strong></div>
-        <div><span>Rimasto</span><strong>${budgetTotal ? money(budgetTotal - total) : '—'}</strong></div>
-      </div>
-      ${pending ? `<button class="notice" data-nav="inbox">${pending} ${pending === 1 ? 'spesa' : 'spese'} da confermare</button>` : ''}
-      <h3>Categorie</h3>
-      ${rows.length ? rows.map(r => `
-        <button class="cat ${r.budget && r.spent > r.budget ? 'over' : ''}" ${r.id ? `data-act="edit-cat" data-id="${r.id}"` : 'data-nav="inbox"'}>
-          <div class="row"><span class="with-ico"><i class="ico" aria-hidden="true"></i>${esc(r.name)}</span><span>${money(r.spent)}${r.budget ? ` / ${money(r.budget)}` : ''}</span></div>
-          ${r.budget ? `<div class="bar"><i data-pct="${Math.min(100, Math.round(r.spent / r.budget * 100))}"></i></div>` : ''}
-        </button>`).join('') : '<p class="empty">Nessuna spesa questo mese.</p>'}
-      <h3>Movimenti</h3>
-      ${[...days].map(([d, list]) => `
-        <div class="day">${esc(fmtDay(d))}</div>
-        ${list.map(txRow).join('')}`).join('') || '<p class="empty">Ancora niente.</p>'}`
+      <input id="q" class="search" type="search" placeholder="Cerca in tutte le spese" autocomplete="off" enterkeyhint="search" value="${esc(state.query)}">
+      <div id="search-results"></div>
+      <div id="month-body">
+        <div class="summary">
+          <div><span>Speso</span><strong>${money(total)}</strong></div>
+          <div><span>Budget</span><strong>${budgetTotal ? money(budgetTotal) : '—'}</strong></div>
+          <div><span>Rimasto</span><strong>${budgetTotal ? money(budgetTotal - total) : '—'}</strong></div>
+        </div>
+        ${prevTotal || total ? `<p class="compare">${prevTotal ? `${esc(delta(total, prevTotal))} rispetto ${isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(prevName)} (${money(prevTotal)})` : `Nessuna spesa a ${esc(prevName)} da confrontare`}</p>` : ''}
+        ${pending ? `<button class="notice" data-nav="inbox">${pending} ${pending === 1 ? 'spesa' : 'spese'} da confermare</button>` : ''}
+        <h3>Categorie</h3>
+        ${rows.length ? rows.map(r => `
+          <button class="cat ${r.budget && r.spent > r.budget ? 'over' : ''}" ${r.id ? `data-act="edit-cat" data-id="${r.id}"` : 'data-nav="inbox"'}>
+            <div class="row"><span class="with-ico"><i class="ico" aria-hidden="true"></i>${esc(r.name)}</span><span>${money(r.spent)}${r.budget ? ` / ${money(r.budget)}` : ''}</span></div>
+            ${r.budget ? `<div class="bar"><i data-pct="${Math.min(100, Math.round(r.spent / r.budget * 100))}"></i></div>` : ''}
+            ${r.prev ? `<small class="cat-prev">${esc(prevShort)}: ${money(r.prev)} · ${esc(delta(r.spent, r.prev))}</small>` : ''}
+          </button>`).join('') : '<p class="empty">Nessuna spesa questo mese.</p>'}
+        <div class="section-head">
+          <h3>Movimenti</h3>
+          ${tx.length ? `<button class="link" data-act="${sel ? 'sel-cancel' : 'sel-start'}">${sel ? 'Annulla' : 'Seleziona'}</button>` : ''}
+        </div>
+        ${sel ? `<div class="actions"><button data-act="sel-all">Seleziona tutte</button><button data-act="sel-month">Svuota il mese</button></div>` : ''}
+        ${[...days].map(([d, list]) => `
+          <div class="day">${esc(fmtDay(d))}</div>
+          ${list.map(t => txRow(t, sel)).join('')}`).join('') || '<p class="empty">Ancora niente.</p>'}
+      </div>`
     v.querySelectorAll('.bar i').forEach(i => { i.style.width = i.dataset.pct + '%' })
+    if (state.query) runSearch()
   },
 
   async inbox (v) {
@@ -362,11 +391,62 @@ const VIEWS = {
   }
 }
 
-function txRow (t) {
+function txRow (t, selecting = false, withDate = false) {
   const title = t.merchant || catName(t.category_id)
-  const sub = [t.merchant ? catName(t.category_id) : '', SOURCE[t.source], t.needs_review ? 'da controllare' : ''].filter(Boolean).join(' · ')
-  return `<button class="tx" data-act="edit" data-id="${t.id}">
-    <i class="ico" aria-hidden="true"></i><span class="grow">${esc(title)}<small>${esc(sub)}</small></span><span class="amt">${money(t.amount)}</span></button>`
+  const sub = [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', SOURCE[t.source], t.needs_review ? 'da controllare' : ''].filter(Boolean).join(' · ')
+  const inner = `<span class="grow">${esc(title)}<small>${esc(sub)}</small></span><span class="amt">${money(t.amount)}</span>`
+  if (selecting) {
+    return `<label class="tx sel"><input type="checkbox" data-sel="${t.id}" ${state.selected.has(t.id) ? 'checked' : ''}>${inner}</label>`
+  }
+  return `<button class="tx" data-act="edit" data-id="${t.id}"><i class="ico" aria-hidden="true"></i>${inner}</button>`
+}
+
+// "+12,40 € (+8%)" / "−3,00 € (−20%)"
+function delta (cur, prev) {
+  const d = cur - prev
+  const sign = d > 0 ? '+' : d < 0 ? '−' : '±'
+  const pct = prev ? ` (${sign}${Math.abs(Math.round(d / prev * 100))}%)` : ''
+  return `${sign}${money(Math.abs(d))}${pct}`
+}
+
+// ---------------------------------------------------------------- ricerca
+
+const fold = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+let searchTimer
+
+async function runSearch () {
+  const box = document.getElementById('search-results')
+  const body = document.getElementById('month-body')
+  if (!box || !body) return
+  const q = fold(state.query.trim())
+  if (!q) { box.innerHTML = ''; body.hidden = false; return }
+  body.hidden = true
+  if (!state.allTx) {
+    box.innerHTML = '<p class="empty">Cerco…</p>'
+    state.allTx = (await api.all()).filter(t => t.status === 'confirmed')
+    state.allTx.forEach(t => state.tx.set(t.id, t))
+  }
+  const words = q.split(/\s+/)
+  const hits = state.allTx.filter(t => {
+    const hay = fold([t.merchant, t.note, t.card, catName(t.category_id), String(t.amount).replace('.', ','), money(t.amount), fmtDay(t.occurred_on)].join(' '))
+    return words.every(w => hay.includes(w))
+  }).sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))
+  const shown = hits.slice(0, 200)
+  box.innerHTML = `
+    <p class="compare">${hits.length ? `${hits.length} ${hits.length === 1 ? 'spesa trovata' : 'spese trovate'} · totale ${money(hits.reduce((s, t) => s + Number(t.amount), 0))}` : 'Nessuna spesa trovata'}${hits.length > shown.length ? ` (mostrate le ultime ${shown.length})` : ''}</p>
+    ${shown.map(t => txRow(t, false, true)).join('')}`
+}
+
+function updateSelBar () {
+  const n = state.selected.size
+  const b = document.querySelector('[data-act="sel-delete"]')
+  if (b) { b.textContent = n ? `Elimina selezionate (${n})` : 'Seleziona le spese'; b.disabled = !n }
+}
+
+async function deleteIds (ids) {
+  for (let i = 0; i < ids.length; i += 100) await api.deleteMany(ids.slice(i, i + 100))
+  state.selecting = false
+  state.selected.clear()
 }
 
 // ---------------------------------------------------------------- schede (dialog)
@@ -574,8 +654,36 @@ const ACTIONS = {
   add: () => openTx(null, 'new'),
   edit: (id) => openTx(state.tx.get(id), 'edit'),
   'edit-pending': (id) => openTx(state.tx.get(id), 'confirm'),
-  prev: () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1); render() },
-  next: () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() + 1, 1); render() },
+  prev: () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1); state.selecting = false; state.selected.clear(); render() },
+  next: () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() + 1, 1); state.selecting = false; state.selected.clear(); render() },
+  'sel-start': () => { state.selecting = true; state.selected.clear(); render() },
+  'sel-cancel': () => { state.selecting = false; state.selected.clear(); render() },
+  'sel-all': () => {
+    const all = state.monthIds.length && state.monthIds.every(id => state.selected.has(id))
+    state.selected = all ? new Set() : new Set(state.monthIds)
+    document.querySelectorAll('[data-sel]').forEach(c => { c.checked = state.selected.has(c.dataset.sel) })
+    updateSelBar()
+  },
+  'sel-delete': async () => {
+    const ids = [...state.selected]
+    if (!ids.length) return
+    const tot = ids.reduce((s, id) => s + Number(state.tx.get(id)?.amount || 0), 0)
+    if (!confirm(`Eliminare ${ids.length} ${ids.length === 1 ? 'spesa' : 'spese'} per ${money(tot)}? Non si può annullare.`)) return
+    await deleteIds(ids)
+    toast(`${ids.length} ${ids.length === 1 ? 'spesa eliminata' : 'spese eliminate'}`)
+    refresh()
+  },
+  'sel-month': async () => {
+    const ids = [...state.monthIds]
+    if (!ids.length) return
+    const label = state.month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
+    const tot = ids.reduce((s, id) => s + Number(state.tx.get(id)?.amount || 0), 0)
+    if (!confirm(`Svuotare ${label}? Verranno eliminate tutte le ${ids.length} spese confermate del mese, per ${money(tot)}.`)) return
+    if (!confirm(`Ultima conferma: eliminare definitivamente le ${ids.length} spese di ${label}? Non si può annullare. Le ricorrenti in attesa di conferma restano.`)) return
+    await deleteIds(ids)
+    toast(`${label}: ${ids.length} spese eliminate`)
+    refresh()
+  },
   confirm: async (id) => { await api.confirmTx(id); toast('Confermata'); refresh() },
   skip: async (id) => {
     if (!confirm('Saltare questa scadenza? La ricorrenza continua dalla prossima.')) return
@@ -612,6 +720,20 @@ $app.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-act]')
   if (!btn || !ACTIONS[btn.dataset.act]) return
   guard(() => ACTIONS[btn.dataset.act](btn.dataset.id, btn))
+})
+
+$app.addEventListener('input', (e) => {
+  if (e.target.id !== 'q') return
+  state.query = e.target.value
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => guard(runSearch), 200)
+})
+
+$app.addEventListener('change', (e) => {
+  const id = e.target.dataset?.sel
+  if (!id) return
+  if (e.target.checked) state.selected.add(id); else state.selected.delete(id)
+  updateSelBar()
 })
 
 // quando torni sull'app (es. dopo un pagamento) aggiorna i dati

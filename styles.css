@@ -111,6 +111,22 @@ nav button[aria-current="page"] { background: var(--fg); color: var(--bg); }
 .tx .amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .empty { color: var(--muted); padding: 12px 0; }
 
+/* ricerca, confronto, selezione */
+.search { margin-top: 14px; }
+.compare { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+.cat-prev { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; }
+.section-head .link { font-size: 14px; }
+.tx.sel { align-items: center; cursor: pointer; }
+.tx.sel input { width: 22px; height: 22px; flex: none; margin: 0; }
+.selbar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  width: min(528px, calc(100% - 32px));
+  display: flex; gap: 8px;
+}
+.selbar button { flex: 1; min-height: 52px; font-weight: 600; }
+
 /* schede */
 .card { border: 1px solid var(--line); padding: 12px; margin-bottom: 12px; }
 .card .row { display: flex; justify-content: space-between; gap: 12px; }

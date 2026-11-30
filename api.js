@@ -42,6 +42,7 @@ export function createApi (sb) {
       ok(await sb.from('transactions')
         .update({ ...pick(patch, TX_FIELDS), status: 'confirmed', needs_review: false }).eq('id', id)),
     deleteTx: async (id) => ok(await sb.from('transactions').delete().eq('id', id)),
+    deleteMany: async (ids) => ok(await sb.from('transactions').delete().in('id', ids)),
     setCategory: async (id, categoryId, remember) =>
       ok(await sb.rpc('set_category', { p_tx: id, p_category: categoryId, p_remember: remember })),
 

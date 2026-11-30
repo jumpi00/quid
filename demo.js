@@ -31,6 +31,12 @@ export function createDemoApi () {
     t(4, 19.9, 'Libreria Hoepli', null, { needs_review: true }),
     t(6, 9.99, 'Spotify', 'Abbonamenti'),
     t(8, 45, 'Farmacia Centrale', 'Salute', { source: 'manual', card: '' }),
+    // mese scorso, per il confronto
+    t(31, 58.3, 'Esselunga', 'Spesa'),
+    t(33, 24, 'Trattoria Milanese', 'Ristoranti e bar'),
+    t(36, 9.99, 'Spotify', 'Abbonamenti'),
+    t(38, 2.2, 'ATM Milano', 'Trasporti'),
+    t(40, 71.5, 'Esselunga', 'Spesa'),
     t(1, 650, 'Affitto', 'Casa', { source: 'recurring', status: 'pending', recurring_id: rec[0].id })
   ]
   const tokens = []
@@ -56,6 +62,7 @@ export function createDemoApi () {
     },
     confirmTx: async (id, patch = {}) => Object.assign(tx.find(y => y.id === id), patch, { status: 'confirmed', needs_review: false }),
     deleteTx: async (id) => tx.splice(tx.findIndex(y => y.id === id), 1),
+    deleteMany: async (ids) => { for (let i = tx.length - 1; i >= 0; i--) if (ids.includes(tx[i].id)) tx.splice(i, 1) },
     setCategory: async (id, categoryId, remember) => {
       const x = tx.find(y => y.id === id)
       Object.assign(x, { category_id: categoryId, needs_review: false })
