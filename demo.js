@@ -13,12 +13,16 @@ export function createDemoApi () {
   const cats = names.map((name, i) => ({ id: uid(), name, budget: budgets[name] ?? null, position: i + 1, archived: false }))
   const cat = (n) => cats.find(c => c.name === n).id
   const rules = []
+  const methods = [
+    { id: uid(), name: 'Contanti', type: 'cash', position: 1, archived: false },
+    { id: uid(), name: 'Revolut', type: 'card', position: 2, archived: false }
+  ]
   const rec = [
     { id: uid(), name: 'Affitto', amount: 650, category_id: cat('Casa'), frequency: 'monthly', start_date: daysAgo(1), next_index: 1, mode: 'confirm', active: true },
     { id: uid(), name: 'Netflix', amount: 12.99, category_id: cat('Abbonamenti'), frequency: 'monthly', start_date: daysAgo(-6), next_index: 0, mode: 'auto', active: true }
   ]
   const t = (days, amount, merchant, c, extra = {}) => ({
-    id: uid(), amount, merchant, note: '', category_id: c ? cat(c) : null, card: 'Carta',
+    id: uid(), kind: 'expense', method_id: null, amount, merchant, note: '', category_id: c ? cat(c) : null, card: 'Revolut Visa',
     source: 'applepay', status: 'confirmed', needs_review: false, recurring_id: null,
     occurred_on: daysAgo(days), created_at: new Date(Date.now() - days * 864e5).toISOString(), ...extra
   })
@@ -31,7 +35,9 @@ export function createDemoApi () {
     t(4, 19.9, 'Libreria Hoepli', null, { needs_review: true }),
     t(6, 9.99, 'Spotify', 'Abbonamenti'),
     t(8, 45, 'Farmacia Centrale', 'Salute', { source: 'manual', card: '' }),
-    // mese scorso, per il confronto
+    t(5, 1650, 'Stipendio', null, { kind: 'income', source: 'manual', card: '' }),
+    // mesi scorsi, per il confronto e la media dei risparmi
+    t(35, 1650, 'Stipendio', null, { kind: 'income', source: 'manual', card: '' }),
     t(31, 58.3, 'Esselunga', 'Spesa'),
     t(33, 24, 'Trattoria Milanese', 'Ristoranti e bar'),
     t(36, 9.99, 'Spotify', 'Abbonamenti'),
@@ -58,9 +64,18 @@ export function createDemoApi () {
     all: async () => clone(tx),
     saveTx: async (x) => {
       if (x.id) Object.assign(tx.find(y => y.id === x.id), x)
-      else tx.push({ ...t(0, 0, ''), source: 'manual', card: '', ...x, id: uid() })
+      else tx.push({ ...t(0, 0, ''), source: 'manual', card: '', needs_review: false, ...x, id: uid() })
     },
     confirmTx: async (id, patch = {}) => Object.assign(tx.find(y => y.id === id), patch, { status: 'confirmed', needs_review: false }),
+    methods: async () => clone(methods.sort((a, b) => a.position - b.position)),
+    saveMethod: async (m) => {
+      if (m.id) Object.assign(methods.find(x => x.id === m.id), m)
+      else methods.push({ id: uid(), archived: false, position: methods.length + 1, ...m })
+    },
+    deleteMethod: async (id) => {
+      methods.splice(methods.findIndex(x => x.id === id), 1)
+      tx.forEach(x => { if (x.method_id === id) x.method_id = null })
+    },
     deleteTx: async (id) => tx.splice(tx.findIndex(y => y.id === id), 1),
     deleteMany: async (ids) => { for (let i = tx.length - 1; i >= 0; i--) if (ids.includes(tx[i].id)) tx.splice(i, 1) },
     setCategory: async (id, categoryId, remember) => {

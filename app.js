@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202611301909'
-import { createApi } from './api.js?v=202611301909'
-import { createDemoApi } from './demo.js?v=202611301909'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202611301913'
+import { createApi } from './api.js?v=202611301913'
+import { createDemoApi } from './demo.js?v=202611301913'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -27,7 +27,7 @@ async function checkUpdate () {
 
 let sb = null
 let api = null
-const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
+const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
@@ -43,6 +43,8 @@ const fmtShort = (s) => parseDate(s).toLocaleDateString('it-IT', { day: 'numeric
 const amountInput = (n) => n == null ? '' : String(n).replace('.', ',')
 const catName = (id) => state.cats.find(c => c.id === id)?.name ?? 'Da categorizzare'
 const activeCats = () => state.cats.filter(c => !c.archived)
+const activeMethods = () => state.methods.filter(m => !m.archived)
+const methodName = (id) => state.methods.find(m => m.id === id)?.name || ''
 const FREQ = { weekly: 'Ogni settimana', monthly: 'Ogni mese', yearly: 'Ogni anno' }
 const SOURCE = { applepay: 'Apple Pay', manual: 'A mano', recurring: 'Ricorrente' }
 
@@ -95,7 +97,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -119,7 +121,7 @@ async function authGate () {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -165,7 +167,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -192,7 +194,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -219,8 +221,9 @@ async function main () {
 async function refresh () {
   state.allTx = null   // la ricerca ricarica i dati aggiornati
   await guard(async () => {
-    const [cats, inbox] = await Promise.all([api.categories(), api.inbox()])
+    const [cats, inbox, methods] = await Promise.all([api.categories(), api.inbox(), api.methods()])
     state.cats = cats
+    state.methods = methods
     state.inbox = inbox
     inbox.forEach(t => state.tx.set(t.id, t))
   })
@@ -233,12 +236,12 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301909" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
       ? '<div class="selbar"><button class="primary" data-act="sel-delete" disabled>Seleziona le spese</button></div>'
-      : '<button class="add" data-act="add">Aggiungi spesa</button>'}`
+      : '<button class="add" data-act="add">Aggiungi</button>'}`
   const v = $app.querySelector('#view')
   await guard(() => VIEWS[state.view](v))
   updateSelBar()
@@ -248,10 +251,23 @@ const VIEWS = {
   async mese (v) {
     const y = state.month.getFullYear(); const m = state.month.getMonth()
     const from = iso(new Date(y, m, 1)); const to = iso(new Date(y, m + 1, 0))
-    // carica anche il mese prima, per il confronto
-    const both = await api.month(iso(new Date(y, m - 1, 1)), to)
-    both.forEach(t => state.tx.set(t.id, t))
-    const tx = both.filter(t => t.occurred_on >= from)
+    // carica anche i 6 mesi prima: confronto con il mese scorso e media dei risparmi
+    const range = await api.month(iso(new Date(y, m - 6, 1)), to)
+    range.forEach(t => state.tx.set(t.id, t))
+    const isInc = (t) => t.kind === 'income'
+    const monthAll = range.filter(t => t.occurred_on >= from)
+    const tx = monthAll.filter(t => !isInc(t))
+    const incomeTotal = monthAll.filter(isInc).reduce((s, t) => s + Number(t.amount), 0)
+    const both = range.filter(t => !isInc(t) && t.occurred_on >= iso(new Date(y, m - 1, 1)))
+    // risparmio dei mesi precedenti (solo quelli con entrate registrate)
+    const past = []
+    for (let k = 1; k <= 6; k++) {
+      const a = iso(new Date(y, m - k, 1)); const b = iso(new Date(y, m - k + 1, 0))
+      const inMonth = range.filter(t => t.occurred_on >= a && t.occurred_on <= b)
+      const inc = inMonth.filter(isInc).reduce((s, t) => s + Number(t.amount), 0)
+      if (inc > 0) past.push(inc - inMonth.filter(t => !isInc(t)).reduce((s, t) => s + Number(t.amount), 0))
+    }
+    const avgSaving = past.length ? past.reduce((s, v) => s + v, 0) / past.length : null
     // mese in corso: confronto con lo stesso periodo del mese prima (1..oggi), non con il mese intero
     const now = new Date()
     const isCurrent = y === now.getFullYear() && m === now.getMonth()
@@ -259,7 +275,7 @@ const VIEWS = {
     const prev = both.filter(t => t.occurred_on < from && t.occurred_on <= prevLast)
     const prevName = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long' })
     const prevShort = new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'short' })
-    state.monthIds = tx.map(t => t.id)
+    state.monthIds = monthAll.map(t => t.id)
 
     const sum = (list) => list.reduce((s, t) => s + Number(t.amount), 0)
     const byCat = (list) => { const mp = new Map(); list.forEach(t => mp.set(t.category_id, (mp.get(t.category_id) || 0) + Number(t.amount))); return mp }
@@ -272,8 +288,10 @@ const VIEWS = {
     if (spent.get(null) || prevSpent.get(null)) rows.push({ id: null, name: 'Da categorizzare', spent: spent.get(null) || 0, prev: prevSpent.get(null) || 0, budget: 0 })
     rows.sort((a, b) => b.spent - a.spent || b.prev - a.prev)
 
+    // budget: quelli per categoria; se non ce ne sono, le entrate del mese (es. lo stipendio)
+    const budget = budgetTotal ? { v: budgetTotal, label: 'Budget' } : incomeTotal ? { v: incomeTotal, label: 'Budget (entrate)' } : null
     const days = new Map()
-    tx.forEach(t => { if (!days.has(t.occurred_on)) days.set(t.occurred_on, []); days.get(t.occurred_on).push(t) })
+    monthAll.forEach(t => { if (!days.has(t.occurred_on)) days.set(t.occurred_on, []); days.get(t.occurred_on).push(t) })
     const pending = state.inbox.length
     const label = state.month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     const sel = state.selecting
@@ -287,9 +305,14 @@ const VIEWS = {
       <div id="month-body">
         <div class="summary">
           <div><span>Speso</span><strong>${money(total)}</strong></div>
-          <div><span>Budget</span><strong>${budgetTotal ? money(budgetTotal) : '—'}</strong></div>
-          <div><span>Rimasto</span><strong>${budgetTotal ? money(budgetTotal - total) : '—'}</strong></div>
+          <div><span>${budget ? budget.label : 'Budget'}</span><strong>${budget ? money(budget.v) : '—'}</strong></div>
+          <div><span>Rimasto</span><strong>${budget ? signed(budget.v - total) : '—'}</strong></div>
         </div>
+        ${incomeTotal || past.length ? `<div class="summary second">
+          <div><span>Entrate</span><strong>${incomeTotal ? money(incomeTotal) : '—'}</strong></div>
+          <div><span>Risparmio</span><strong>${incomeTotal ? signed(incomeTotal - total) : '—'}</strong></div>
+          <div><span>Media ${past.length} ${past.length === 1 ? 'mese' : 'mesi'}</span><strong>${avgSaving === null ? '—' : signed(avgSaving)}</strong></div>
+        </div>` : (!budget ? '<p class="compare">Aggiungi le entrate (es. lo stipendio) con Aggiungi → Entrata per vedere rimasto e risparmio.</p>' : '')}
         ${prevTotal || total ? `<p class="compare">${prevTotal ? `${esc(delta(total, prevTotal))} rispetto ${isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(prevName)} (${money(prevTotal)})` : `Nessuna spesa a ${esc(prevName)} da confrontare`}</p>` : ''}
         ${pending ? `<button class="notice" data-nav="inbox">${pending} ${pending === 1 ? 'spesa' : 'spese'} da confermare</button>` : ''}
         <h3>Categorie</h3>
@@ -372,6 +395,15 @@ const VIEWS = {
         </button>`).join('')}
       <div class="actions"><button data-act="new-cat">Nuova categoria</button></div>
 
+      <h3>Carte, conti e metodi di pagamento</h3>
+      <p class="muted">Solo nomi per riconoscerli, nessun dato della banca. Li scegli quando aggiungi una spesa a mano.</p>
+      ${state.methods.map(m => `
+        <button class="tx" data-act="edit-method" data-id="${m.id}">
+          <span>${esc(m.name)}${m.archived ? '<small>archiviato</small>' : ''}</span>
+          <span class="amt">${esc(METHOD_TYPES[m.type] || '')}</span>
+        </button>`).join('') || '<p class="empty">Nessun metodo.</p>'}
+      <div class="actions"><button data-act="new-method">Nuovo metodo</button></div>
+
       <h3>Apple Pay</h3>
       <p class="muted">Ogni iPhone collegato ha un token personale. Se perdi il telefono, revocalo.</p>
       ${tokens.map(t => `
@@ -392,14 +424,20 @@ const VIEWS = {
 }
 
 function txRow (t, selecting = false, withDate = false) {
-  const title = t.merchant || catName(t.category_id)
-  const sub = [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', SOURCE[t.source], t.needs_review ? 'da controllare' : ''].filter(Boolean).join(' · ')
-  const inner = `<span class="grow">${esc(title)}<small>${esc(sub)}</small></span><span class="amt">${money(t.amount)}</span>`
+  const inc = t.kind === 'income'
+  const title = t.merchant || (inc ? 'Entrata' : catName(t.category_id))
+  const sub = inc
+    ? [withDate ? fmtShort(t.occurred_on) : '', 'Entrata'].filter(Boolean).join(' · ')
+    : [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', methodName(t.method_id) || t.card || SOURCE[t.source], t.needs_review ? 'da controllare' : ''].filter(Boolean).join(' · ')
+  const inner = `<span class="grow">${esc(title)}<small>${esc(sub)}</small></span><span class="amt">${inc ? '+' : ''}${money(t.amount)}</span>`
   if (selecting) {
     return `<label class="tx sel"><input type="checkbox" data-sel="${t.id}" ${state.selected.has(t.id) ? 'checked' : ''}>${inner}</label>`
   }
   return `<button class="tx" data-act="edit" data-id="${t.id}"><i class="ico" aria-hidden="true"></i>${inner}</button>`
 }
+
+// importo con segno: "−45,00 €" se negativo
+const signed = (n) => (n < 0 ? '−' : '') + money(Math.abs(n))
 
 // "+12,40 € (+8%)" / "−3,00 € (−20%)"
 function delta (cur, prev) {
@@ -480,51 +518,109 @@ function readAmount (fd) {
   return amount
 }
 
+const methodChips = (selected) => `<div class="chips">
+  <label><input type="radio" name="method" value="" ${selected ? '' : 'checked'}><span>Non indicato</span></label>
+  ${activeMethods().map(m => `<label><input type="radio" name="method" value="${m.id}" ${m.id === selected ? 'checked' : ''}><span>${esc(m.name)}</span></label>`).join('')}</div>`
+
 // mode: 'new' | 'edit' | 'confirm'
 function openTx (t, mode) {
-  const title = { new: 'Nuova spesa', edit: 'Modifica spesa', confirm: 'Conferma spesa' }[mode]
-  const s = openSheet(`<form>
+  const kind = t?.kind || 'expense'
+  const title = { new: 'Nuovo movimento', edit: kind === 'income' ? 'Modifica entrata' : 'Modifica spesa', confirm: 'Conferma spesa' }[mode]
+  const s = openSheet(`<form data-kind="${kind}">
     ${head(title)}
+    ${mode !== 'confirm' ? `<div class="chips kind">
+      <label><input type="radio" name="kind" value="expense" ${kind === 'expense' ? 'checked' : ''}><span>Spesa</span></label>
+      <label><input type="radio" name="kind" value="income" ${kind === 'income' ? 'checked' : ''}><span>Entrata</span></label>
+    </div>` : ''}
     <label for="amount">Importo (€)</label>
     <input id="amount" name="amount" class="big" inputmode="decimal" autocomplete="off" required value="${esc(amountInput(t?.amount))}" ${mode === 'new' ? 'autofocus' : ''}>
-    <label>Categoria</label>${catChips(t?.category_id)}
+    <div class="only-expense"><label>Categoria</label>${catChips(t?.category_id)}</div>
     <label for="merchant">Descrizione</label>
-    <input id="merchant" name="merchant" maxlength="120" autocomplete="off" value="${esc(t?.merchant)}">
+    <input id="merchant" name="merchant" maxlength="120" autocomplete="off" value="${esc(t?.merchant)}" placeholder="${kind === 'income' ? 'Stipendio, rimborso…' : 'Esercente o descrizione'}">
+    ${state.methods.length ? `<div class="only-expense"><label>Pagato con</label>${methodChips(t?.method_id)}</div>` : ''}
     <label for="date">Data</label>
     <div class="date-wrap"><input id="date" name="date" type="date" required value="${esc(t?.occurred_on || todayIso())}">${CAL_ICON}</div>
     <label for="note">Nota</label>
     <textarea id="note" name="note" maxlength="500">${esc(t?.note)}</textarea>
-    ${mode === 'edit' && t.merchant ? `<label class="check"><input type="checkbox" name="remember" ${t.needs_review ? 'checked' : ''}>Se cambi categoria, usala sempre per “${esc(t.merchant)}”</label>` : ''}
+    ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input type="checkbox" name="remember" ${t.needs_review ? 'checked' : ''}>Se cambi categoria, usala sempre per “${esc(t.merchant)}”</label>` : ''}
     <div class="err" hidden></div>
     <div class="sheet-foot">
       ${mode === 'edit' ? '<button type="button" data-del>Elimina</button>' : ''}
       <button class="primary" type="submit">${mode === 'confirm' ? 'Conferma' : 'Salva'}</button>
     </div>
   </form>`, async (fd) => {
+    const k = fd.get('kind') || kind
+    const isExp = k === 'expense'
     const row = {
+      kind: k,
       amount: readAmount(fd),
-      category_id: fd.get('category') || null,
+      category_id: isExp ? (fd.get('category') || null) : null,
+      method_id: isExp ? (fd.get('method') || null) : null,
       merchant: fd.get('merchant').trim(),
       occurred_on: fd.get('date'),
       note: fd.get('note').trim()
     }
+    if (!isExp && !row.merchant) throw new Error('Scrivi una descrizione (es. Stipendio)')
     if (mode === 'new') await api.saveTx(row)
     else if (mode === 'confirm') await api.confirmTx(t.id, row)
     else {
       await api.saveTx({ id: t.id, ...row })
-      if (row.category_id !== t.category_id || t.needs_review) {
+      if (isExp && (row.category_id !== t.category_id || t.needs_review)) {
         await api.setCategory(t.id, row.category_id, fd.get('remember') === 'on')
       }
     }
     s.close()
-    toast(mode === 'new' ? 'Spesa aggiunta' : 'Salvato')
+    toast(mode === 'new' ? (isExp ? 'Spesa aggiunta' : 'Entrata aggiunta') : 'Salvato')
+    refresh()
+  })
+  const form = s.querySelector('form')
+  const title$ = s.querySelector('.sheet-head h2')
+  form.addEventListener('change', (e) => {
+    if (e.target.name !== 'kind') return
+    form.dataset.kind = e.target.value
+    if (mode === 'edit') title$.textContent = e.target.value === 'income' ? 'Modifica entrata' : 'Modifica spesa'
+    form.querySelector('#merchant').placeholder = e.target.value === 'income' ? 'Stipendio, rimborso…' : 'Esercente o descrizione'
+  })
+  s.querySelector('[data-del]')?.addEventListener('click', () => guard(async () => {
+    if (!confirm(kind === 'income' ? 'Eliminare questa entrata?' : 'Eliminare questa spesa?')) return
+    await api.deleteTx(t.id)
+    s.close()
+    toast('Eliminato')
+    refresh()
+  }))
+}
+
+const METHOD_TYPES = { card: 'Carta', cash: 'Contanti', account: 'Conto (bonifici e addebiti)', other: 'Altro' }
+
+function openMethod (m) {
+  const s = openSheet(`<form>
+    ${head(m ? 'Metodo di pagamento' : 'Nuovo metodo di pagamento')}
+    <p class="muted">Solo un nome per riconoscerlo: niente numeri di carta, IBAN o altri dati della banca.</p>
+    <label for="name">Nome</label>
+    <input id="name" name="name" maxlength="40" required value="${esc(m?.name)}" placeholder="Revolut, Conto casa, Contanti…">
+    <label for="type">Tipo</label>
+    <select id="type" name="type">
+      ${Object.entries(METHOD_TYPES).map(([k, l]) => `<option value="${k}" ${(m?.type || 'card') === k ? 'selected' : ''}>${l}</option>`).join('')}
+    </select>
+    <p class="muted">Per le carte Apple Pay: se il nome compare nel nome della carta nel Wallet (es. "Revolut" in "Revolut Visa"), i pagamenti vengono collegati da soli.</p>
+    ${m ? `<label class="check"><input type="checkbox" name="archived" ${m.archived ? 'checked' : ''}>Archiviato (non compare più nelle scelte)</label>` : ''}
+    <div class="err" hidden></div>
+    <div class="sheet-foot">
+      ${m ? '<button type="button" data-del>Elimina</button>' : ''}
+      <button class="primary" type="submit">Salva</button>
+    </div>
+  </form>`, async (fd) => {
+    const row = { name: fd.get('name').trim(), type: fd.get('type') }
+    if (m) row.archived = fd.get('archived') === 'on'
+    else row.position = state.methods.length + 1
+    await api.saveMethod(m ? { id: m.id, ...row } : row)
+    s.close()
     refresh()
   })
   s.querySelector('[data-del]')?.addEventListener('click', () => guard(async () => {
-    if (!confirm('Eliminare questa spesa?')) return
-    await api.deleteTx(t.id)
+    if (!confirm(`Eliminare “${m.name}”? Le spese restano, ma senza metodo di pagamento.`)) return
+    await api.deleteMethod(m.id)
     s.close()
-    toast('Spesa eliminata')
     refresh()
   }))
 }
@@ -637,8 +733,9 @@ async function exportCsv () {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s   // evita formule eseguite da Excel/Numbers
     return '"' + s.replace(/"/g, '""') + '"'
   }
-  const rows = [['data', 'importo', 'descrizione', 'categoria', 'fonte', 'stato', 'carta', 'nota']]
-    .concat(all.map(t => [t.occurred_on, String(t.amount).replace('.', ','), t.merchant, catName(t.category_id),
+  const rows = [['data', 'tipo', 'importo', 'descrizione', 'categoria', 'metodo', 'fonte', 'stato', 'carta', 'nota']]
+    .concat(all.map(t => [t.occurred_on, t.kind === 'income' ? 'entrata' : 'spesa', String(t.amount).replace('.', ','), t.merchant,
+      t.kind === 'income' ? '' : catName(t.category_id), methodName(t.method_id),
       SOURCE[t.source], t.status === 'pending' ? 'da confermare' : 'confermata', t.card, t.note]))
   const blob = new Blob(['﻿' + rows.map(r => r.map(cell).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
@@ -677,11 +774,10 @@ const ACTIONS = {
     const ids = [...state.monthIds]
     if (!ids.length) return
     const label = state.month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
-    const tot = ids.reduce((s, id) => s + Number(state.tx.get(id)?.amount || 0), 0)
-    if (!confirm(`Svuotare ${label}? Verranno eliminate tutte le ${ids.length} spese confermate del mese, per ${money(tot)}.`)) return
-    if (!confirm(`Ultima conferma: eliminare definitivamente le ${ids.length} spese di ${label}? Non si può annullare. Le ricorrenti in attesa di conferma restano.`)) return
+    if (!confirm(`Svuotare ${label}? Verranno eliminati tutti i ${ids.length} movimenti confermati del mese (spese ed entrate).`)) return
+    if (!confirm(`Ultima conferma: eliminare definitivamente i ${ids.length} movimenti di ${label}? Non si può annullare. Le ricorrenti in attesa di conferma restano.`)) return
     await deleteIds(ids)
-    toast(`${label}: ${ids.length} spese eliminate`)
+    toast(`${label}: ${ids.length} movimenti eliminati`)
     refresh()
   },
   confirm: async (id) => { await api.confirmTx(id); toast('Confermata'); refresh() },
@@ -705,6 +801,8 @@ const ACTIONS = {
   'new-rec': () => openRec(null),
   'edit-cat': (id) => openCat(state.cats.find(c => c.id === id)),
   'new-cat': () => openCat(null),
+  'edit-method': (id) => openMethod(state.methods.find(m => m.id === id)),
+  'new-method': () => openMethod(null),
   'new-token': () => openNewToken(),
   revoke: async (id) => {
     if (!confirm('Revocare questo token? Il Comando Rapido di quel dispositivo smetterà di funzionare.')) return

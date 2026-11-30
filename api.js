@@ -5,7 +5,7 @@ const ok = ({ data, error }) => {
   return data
 }
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]))
-const TX_FIELDS = ['amount', 'merchant', 'note', 'category_id', 'occurred_on']
+const TX_FIELDS = ['kind', 'amount', 'merchant', 'note', 'category_id', 'method_id', 'occurred_on']
 const REC_FIELDS = ['name', 'amount', 'category_id', 'frequency', 'start_date', 'next_index', 'mode', 'active']
 
 export function createApi (sb) {
@@ -20,6 +20,16 @@ export function createApi (sb) {
         ? ok(await sb.from('categories').update(row).eq('id', c.id))
         : ok(await sb.from('categories').insert(row))
     },
+
+    methods: async () =>
+      ok(await sb.from('payment_methods').select('*').order('position').order('name')),
+    saveMethod: async (m) => {
+      const row = pick(m, ['name', 'type', 'position', 'archived'])
+      return m.id
+        ? ok(await sb.from('payment_methods').update(row).eq('id', m.id))
+        : ok(await sb.from('payment_methods').insert(row))
+    },
+    deleteMethod: async (id) => ok(await sb.from('payment_methods').delete().eq('id', id)),
 
     month: async (from, to) =>
       ok(await sb.from('transactions').select('*')

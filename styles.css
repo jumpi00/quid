@@ -111,6 +111,13 @@ nav button[aria-current="page"] { background: var(--fg); color: var(--bg); }
 .tx .amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .empty { color: var(--muted); padding: 12px 0; }
 
+/* spesa / entrata */
+form[data-kind="income"] .only-expense { display: none; }
+.chips.kind { margin: 6px 0 4px; }
+.chips.kind label { flex: 1; }
+.chips.kind span { display: block; text-align: center; padding: 10px; }
+.summary.second { margin-top: -1px; }
+
 /* ricerca, confronto, selezione */
 .search { margin-top: 14px; }
 .compare { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
