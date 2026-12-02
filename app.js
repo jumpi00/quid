@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202611301913'
-import { createApi } from './api.js?v=202611301913'
-import { createDemoApi } from './demo.js?v=202611301913'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612021520'
+import { createApi } from './api.js?v=202612021520'
+import { createDemoApi } from './demo.js?v=202612021520'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -46,6 +46,14 @@ const activeCats = () => state.cats.filter(c => !c.archived)
 const activeMethods = () => state.methods.filter(m => !m.archived)
 const methodName = (id) => state.methods.find(m => m.id === id)?.name || ''
 const FREQ = { weekly: 'Ogni settimana', monthly: 'Ogni mese', yearly: 'Ogni anno' }
+// "il 5 di ogni mese" / "ogni lunedì" / "ogni anno il 5 dicembre", a partire dalla data di pagamento
+function payDay (r) {
+  const d = parseDate(r.start_date)
+  if (r.frequency === 'weekly') return 'ogni ' + d.toLocaleDateString('it-IT', { weekday: 'long' })
+  if (r.frequency === 'yearly') return 'ogni anno il ' + d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })
+  const n = d.getDate()
+  return `${[1, 8, 11].includes(n) ? "l'" : 'il '}${n} di ogni mese`
+}
 const SOURCE = { applepay: 'Apple Pay', manual: 'A mano', recurring: 'Ricorrente' }
 
 // "12,50" / "1.234,56" / "€ 7" -> numero (stessa logica di parse_amount in SQL)
@@ -97,7 +105,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -121,7 +129,7 @@ async function authGate () {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -167,7 +175,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -194,7 +202,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -236,7 +244,7 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202611301913" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -375,10 +383,10 @@ const VIEWS = {
   async ricorrenti (v) {
     state.rec = await api.recurring()
     v.innerHTML = `
-      <p class="muted">Alla scadenza la spesa compare in “Conferme”: la confermi, la modifichi, la salti o elimini la ricorrenza. Quelle automatiche vengono registrate da sole.</p>
+      <p class="muted">Nel giorno del pagamento la spesa compare in “Conferme” e ti arriva la notifica: la confermi, la modifichi, la salti o elimini la ricorrenza. Quelle “registrate da sola” non chiedono conferma.</p>
       ${state.rec.map(r => `
         <button class="tx" data-act="edit-rec" data-id="${r.id}">
-          <span>${esc(r.name)}<small>${FREQ[r.frequency]} · prossima ${esc(fmtShort(recDate(r.start_date, r.frequency, r.next_index)))} · ${r.mode === 'auto' ? 'automatica' : 'chiede conferma'}${r.active ? '' : ' · in pausa'}</small></span>
+          <span>${esc(r.name)}<small>Paghi ${esc(payDay(r))} · prossimo pagamento ${esc(fmtDay(recDate(r.start_date, r.frequency, r.next_index)))} · ${r.mode === 'auto' ? 'registrata da sola' : 'chiede conferma'}${r.active ? '' : ' · in pausa'}</small></span>
           <span class="amt">${money(r.amount)}</span>
         </button>`).join('') || '<p class="empty">Nessuna spesa ricorrente.</p>'}
       <div class="actions"><button data-act="new-rec">Nuova spesa ricorrente</button></div>`
@@ -638,9 +646,10 @@ function openRec (r) {
     <select id="frequency" name="frequency">
       ${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${(r?.frequency || 'monthly') === k ? 'selected' : ''}>${l}</option>`).join('')}
     </select>
-    <label for="date">Prossima scadenza</label>
+    <label for="date">Data del pagamento</label>
+    <p class="muted hint">Il giorno in cui paghi (la prossima volta). Da qui si ripete con la frequenza scelta: per esempio il 5 → il 5 di ogni mese. Quel giorno la spesa compare in Conferme e ti arriva la notifica, all'ora dell'automazione giornaliera.</p>
     <div class="date-wrap"><input id="date" name="date" type="date" required value="${esc(next)}">${CAL_ICON}</div>
-    <label>Alla scadenza</label>
+    <label>Il giorno del pagamento</label>
     <label class="check"><input type="radio" name="mode" value="confirm" ${r?.mode !== 'auto' ? 'checked' : ''}>Chiedimi di confermare</label>
     <label class="check"><input type="radio" name="mode" value="auto" ${r?.mode === 'auto' ? 'checked' : ''}>Registrala da sola</label>
     ${r ? `<label class="check"><input type="checkbox" name="active" ${r.active ? 'checked' : ''}>Attiva</label>` : ''}
