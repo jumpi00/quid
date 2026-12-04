@@ -13,6 +13,7 @@ export function createDemoApi () {
   const cats = names.map((name, i) => ({ id: uid(), name, budget: budgets[name] ?? null, position: i + 1, archived: false }))
   const cat = (n) => cats.find(c => c.name === n).id
   const rules = []
+  const watch = [{ id: uid(), label: 'Amazon', pattern: 'amazon' }]
   const methods = [
     { id: uid(), name: 'Contanti', type: 'cash', position: 1, archived: false },
     { id: uid(), name: 'Revolut', type: 'card', position: 2, archived: false }
@@ -23,7 +24,7 @@ export function createDemoApi () {
   ]
   const t = (days, amount, merchant, c, extra = {}) => ({
     id: uid(), kind: 'expense', method_id: null, amount, merchant, note: '', category_id: c ? cat(c) : null, card: 'Revolut Visa',
-    source: 'applepay', status: 'confirmed', needs_review: false, recurring_id: null,
+    source: 'applepay', status: 'confirmed', needs_review: false, to_verify: false, recurring_id: null,
     occurred_on: daysAgo(days), created_at: new Date(Date.now() - days * 864e5).toISOString(), ...extra
   })
   const tx = [
@@ -31,6 +32,7 @@ export function createDemoApi () {
     t(0, 1.3, 'Bar Centrale', 'Ristoranti e bar', { needs_review: true }),
     t(1, 2.2, 'ATM Milano', 'Trasporti'),
     t(2, 64.1, 'Esselunga', 'Spesa'),
+    t(2, 34.99, 'AMZN Amazon EU', 'Shopping', { to_verify: true }),
     t(3, 38, 'Pizzeria Da Mario', 'Ristoranti e bar'),
     t(4, 19.9, 'Libreria Hoepli', null, { needs_review: true }),
     t(6, 9.99, 'Spotify', 'Abbonamenti'),
@@ -59,7 +61,7 @@ export function createDemoApi () {
     },
     month: async (from, to) => clone(tx.filter(x => x.status === 'confirmed' && x.occurred_on >= from && x.occurred_on <= to)
       .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at))),
-    inbox: async () => clone(tx.filter(x => x.status === 'pending' || x.needs_review)
+    inbox: async () => clone(tx.filter(x => x.status === 'pending' || x.needs_review || x.to_verify)
       .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))),
     all: async () => clone(tx),
     saveTx: async (x) => {
@@ -76,6 +78,14 @@ export function createDemoApi () {
       methods.splice(methods.findIndex(x => x.id === id), 1)
       tx.forEach(x => { if (x.method_id === id) x.method_id = null })
     },
+    verifyTx: async (id) => { tx.find(y => y.id === id).to_verify = false },
+    watch: async () => clone(watch.sort((a, b) => a.label.localeCompare(b.label))),
+    addWatch: async (label) => {
+      const pattern = norm(label)
+      if (watch.some(w => w.pattern === pattern)) throw new Error('È già nell’elenco')
+      watch.push({ id: uid(), label: label.trim(), pattern })
+    },
+    removeWatch: async (id) => watch.splice(watch.findIndex(w => w.id === id), 1),
     deleteTx: async (id) => tx.splice(tx.findIndex(y => y.id === id), 1),
     deleteMany: async (ids) => { for (let i = tx.length - 1; i >= 0; i--) if (ids.includes(tx[i].id)) tx.splice(i, 1) },
     setCategory: async (id, categoryId, remember) => {

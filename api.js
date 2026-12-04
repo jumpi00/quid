@@ -37,7 +37,7 @@ export function createApi (sb) {
         .order('occurred_on', { ascending: false }).order('created_at', { ascending: false })),
     inbox: async () =>
       ok(await sb.from('transactions').select('*')
-        .or('status.eq.pending,needs_review.eq.true')
+        .or('status.eq.pending,needs_review.eq.true,to_verify.eq.true')
         .order('occurred_on').order('created_at')),
     all: async () =>
       ok(await sb.from('transactions').select('*').order('occurred_on').order('created_at')),
@@ -51,10 +51,20 @@ export function createApi (sb) {
     confirmTx: async (id, patch = {}) =>
       ok(await sb.from('transactions')
         .update({ ...pick(patch, TX_FIELDS), status: 'confirmed', needs_review: false }).eq('id', id)),
+    verifyTx: async (id) => ok(await sb.from('transactions').update({ to_verify: false }).eq('id', id)),
     deleteTx: async (id) => ok(await sb.from('transactions').delete().eq('id', id)),
     deleteMany: async (ids) => ok(await sb.from('transactions').delete().in('id', ids)),
     setCategory: async (id, categoryId, remember) =>
       ok(await sb.rpc('set_category', { p_tx: id, p_category: categoryId, p_remember: remember })),
+
+    watch: async () =>
+      ok(await sb.from('watch_merchants').select('id,label,pattern').order('label')),
+    addWatch: async (label) => {
+      const { error } = await sb.from('watch_merchants').insert({ label })
+      if (error && error.code === '23505') throw new Error('È già nell’elenco')
+      if (error) throw new Error(error.message)
+    },
+    removeWatch: async (id) => ok(await sb.from('watch_merchants').delete().eq('id', id)),
 
     recurring: async () =>
       ok(await sb.from('recurring').select('*').order('name')),

@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612021520'
-import { createApi } from './api.js?v=202612021520'
-import { createDemoApi } from './demo.js?v=202612021520'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612042315'
+import { createApi } from './api.js?v=202612042315'
+import { createDemoApi } from './demo.js?v=202612042315'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -27,7 +27,7 @@ async function checkUpdate () {
 
 let sb = null
 let api = null
-const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
+const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
@@ -53,6 +53,15 @@ function payDay (r) {
   if (r.frequency === 'yearly') return 'ogni anno il ' + d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })
   const n = d.getDate()
   return `${[1, 8, 11].includes(n) ? "l'" : 'il '}${n} di ogni mese`
+}
+// stessa logica di normalize_merchant in SQL: "McDonald's Milano" -> "mcdonalds milano"
+const normMerchant = (t) => String(t ?? '').toLowerCase()
+  .replace(/[àáâä]/g, 'a').replace(/[èéêë]/g, 'e').replace(/[ìíîï]/g, 'i').replace(/[òóôö]/g, 'o').replace(/[ùúûü]/g, 'u')
+  .replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+// esercenti "sempre da verificare" che riconoscono questa descrizione
+const watchesFor = (merchant) => {
+  const n = ' ' + normMerchant(merchant) + ' '
+  return state.watch.filter(w => w.pattern && n.includes(' ' + w.pattern + ' '))
 }
 const SOURCE = { applepay: 'Apple Pay', manual: 'A mano', recurring: 'Ricorrente' }
 
@@ -105,7 +114,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612042315" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -129,7 +138,7 @@ async function authGate () {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612042315" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -175,7 +184,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612042315" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -202,7 +211,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612042315" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -229,9 +238,10 @@ async function main () {
 async function refresh () {
   state.allTx = null   // la ricerca ricarica i dati aggiornati
   await guard(async () => {
-    const [cats, inbox, methods] = await Promise.all([api.categories(), api.inbox(), api.methods()])
+    const [cats, inbox, methods, watch] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch()])
     state.cats = cats
     state.methods = methods
+    state.watch = watch
     state.inbox = inbox
     inbox.forEach(t => state.tx.set(t.id, t))
   })
@@ -244,7 +254,7 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612021520" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612042315" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -322,7 +332,7 @@ const VIEWS = {
           <div><span>Media ${past.length} ${past.length === 1 ? 'mese' : 'mesi'}</span><strong>${avgSaving === null ? '—' : signed(avgSaving)}</strong></div>
         </div>` : (!budget ? '<p class="compare">Aggiungi le entrate (es. lo stipendio) con Aggiungi → Entrata per vedere rimasto e risparmio.</p>' : '')}
         ${prevTotal || total ? `<p class="compare">${prevTotal ? `${esc(delta(total, prevTotal))} rispetto ${isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(prevName)} (${money(prevTotal)})` : `Nessuna spesa a ${esc(prevName)} da confrontare`}</p>` : ''}
-        ${pending ? `<button class="notice" data-nav="inbox">${pending} ${pending === 1 ? 'spesa' : 'spese'} da confermare</button>` : ''}
+        ${pending ? `<button class="notice" data-nav="inbox">${pending} ${pending === 1 ? 'spesa' : 'spese'} da controllare in Conferme</button>` : ''}
         <h3>Categorie</h3>
         ${rows.length ? rows.map(r => `
           <button class="cat ${r.budget && r.spent > r.budget ? 'over' : ''}" ${r.id ? `data-act="edit-cat" data-id="${r.id}"` : 'data-nav="inbox"'}>
@@ -347,7 +357,8 @@ const VIEWS = {
     state.inbox = await api.inbox()
     state.inbox.forEach(t => state.tx.set(t.id, t))
     const pend = state.inbox.filter(t => t.status === 'pending')
-    const review = state.inbox.filter(t => t.status !== 'pending')
+    const review = state.inbox.filter(t => t.status !== 'pending' && t.needs_review)
+    const verify = state.inbox.filter(t => t.status !== 'pending' && !t.needs_review && t.to_verify)
     v.innerHTML = `
       <h3>Spese ricorrenti in scadenza</h3>
       ${pend.map(t => `
@@ -366,7 +377,7 @@ const VIEWS = {
       ${review.map(t => `
         <article class="card" data-id="${t.id}">
           <div class="row"><strong>${esc(t.merchant || 'Spesa')}</strong><span class="amt">${money(t.amount)}</span></div>
-          <div class="muted">${esc(SOURCE[t.source] || '')} · ${esc(fmtShort(t.occurred_on))}${t.card ? ' · ' + esc(t.card) : ''}</div>
+          <div class="muted">${esc(SOURCE[t.source] || '')} · ${esc(fmtShort(t.occurred_on))}${t.card ? ' · ' + esc(t.card) : ''}${t.to_verify ? ' · da verificare' : ''}</div>
           <label for="c-${t.id}">Categoria</label>
           <select id="c-${t.id}" name="category">
             <option value="">Da categorizzare</option>
@@ -377,7 +388,20 @@ const VIEWS = {
             <button class="primary" data-act="confirm-review" data-id="${t.id}">Conferma</button>
             <button data-act="edit" data-id="${t.id}">Modifica</button>
           </div>
-        </article>`).join('') || '<p class="empty">Tutto in ordine.</p>'}`
+        </article>`).join('') || '<p class="empty">Tutto in ordine.</p>'}
+      ${verify.length || state.watch.length ? `
+      <h3>Da verificare</h3>
+      <p class="muted">Spese degli esercenti che hai scelto di controllare sempre (Impostazioni → Esercenti da verificare).</p>
+      ${verify.map(t => `
+        <article class="card">
+          <div class="row"><strong>${esc(t.merchant || 'Spesa')}</strong><span class="amt">${money(t.amount)}</span></div>
+          <div class="muted">${esc([SOURCE[t.source], fmtShort(t.occurred_on), catName(t.category_id), methodName(t.method_id) || t.card].filter(Boolean).join(' · '))}</div>
+          ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ''}
+          <div class="actions">
+            <button class="primary" data-act="verify" data-id="${t.id}">Verificata</button>
+            <button data-act="edit" data-id="${t.id}">Modifica</button>
+          </div>
+        </article>`).join('') || '<p class="empty">Niente da verificare.</p>'}` : ''}`
   },
 
   async ricorrenti (v) {
@@ -412,6 +436,15 @@ const VIEWS = {
         </button>`).join('') || '<p class="empty">Nessun metodo.</p>'}
       <div class="actions"><button data-act="new-method">Nuovo metodo</button></div>
 
+      <h3>Esercenti da verificare</h3>
+      <p class="muted">I pagamenti Apple Pay e le ricorrenti automatiche di questi esercenti finiscono sempre in Conferme → Da verificare, anche se la categoria è già nota. Basta una parte del nome (es. “Amazon”).</p>
+      ${state.watch.map(w => `
+        <div class="list-row">
+          <span>${esc(w.label)}</span>
+          <button data-act="unwatch" data-id="${w.id}">Rimuovi</button>
+        </div>`).join('') || '<p class="empty">Nessun esercente.</p>'}
+      <div class="actions"><button data-act="new-watch">Aggiungi esercente</button></div>
+
       <h3>Apple Pay</h3>
       <p class="muted">Ogni iPhone collegato ha un token personale. Se perdi il telefono, revocalo.</p>
       ${tokens.map(t => `
@@ -436,7 +469,7 @@ function txRow (t, selecting = false, withDate = false) {
   const title = t.merchant || (inc ? 'Entrata' : catName(t.category_id))
   const sub = inc
     ? [withDate ? fmtShort(t.occurred_on) : '', 'Entrata'].filter(Boolean).join(' · ')
-    : [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', methodName(t.method_id) || t.card || SOURCE[t.source], t.needs_review ? 'da controllare' : ''].filter(Boolean).join(' · ')
+    : [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', methodName(t.method_id) || t.card || SOURCE[t.source], t.needs_review ? 'da controllare' : '', t.to_verify ? 'da verificare' : ''].filter(Boolean).join(' · ')
   const inner = `<span class="grow">${esc(title)}<small>${esc(sub)}</small></span><span class="amt">${inc ? '+' : ''}${money(t.amount)}</span>`
   if (selecting) {
     return `<label class="tx sel"><input type="checkbox" data-sel="${t.id}" ${state.selected.has(t.id) ? 'checked' : ''}>${inner}</label>`
@@ -533,6 +566,7 @@ const methodChips = (selected) => `<div class="chips">
 // mode: 'new' | 'edit' | 'confirm'
 function openTx (t, mode) {
   const kind = t?.kind || 'expense'
+  const watched = t?.merchant && watchesFor(t.merchant).length ? watchesFor(t.merchant) : null
   const title = { new: 'Nuovo movimento', edit: kind === 'income' ? 'Modifica entrata' : 'Modifica spesa', confirm: 'Conferma spesa' }[mode]
   const s = openSheet(`<form data-kind="${kind}">
     ${head(title)}
@@ -551,6 +585,8 @@ function openTx (t, mode) {
     <label for="note">Nota</label>
     <textarea id="note" name="note" maxlength="500">${esc(t?.note)}</textarea>
     ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input type="checkbox" name="remember" ${t.needs_review ? 'checked' : ''}>Se cambi categoria, usala sempre per “${esc(t.merchant)}”</label>` : ''}
+    ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input type="checkbox" name="watch" ${watched ? 'checked' : ''}>Controlla sempre le spese di “${esc(watched ? watched.map(w => w.label).join(', ') : t.merchant)}”</label>` : ''}
+    ${mode === 'edit' && t.to_verify ? '<label class="check only-expense"><input type="checkbox" name="verified" checked>Segna come verificata</label>' : ''}
     <div class="err" hidden></div>
     <div class="sheet-foot">
       ${mode === 'edit' ? '<button type="button" data-del>Elimina</button>' : ''}
@@ -575,6 +611,12 @@ function openTx (t, mode) {
       await api.saveTx({ id: t.id, ...row })
       if (isExp && (row.category_id !== t.category_id || t.needs_review)) {
         await api.setCategory(t.id, row.category_id, fd.get('remember') === 'on')
+      }
+      if (t.to_verify && (!isExp || fd.get('verified') === 'on')) await api.verifyTx(t.id)
+      if (isExp && t.merchant) {
+        const want = fd.get('watch') === 'on'
+        if (want && !watched) await api.addWatch(t.merchant)
+        if (!want && watched) for (const w of watched) await api.removeWatch(w.id)
       }
     }
     s.close()
@@ -631,6 +673,24 @@ function openMethod (m) {
     s.close()
     refresh()
   }))
+}
+
+function openWatch () {
+  const s = openSheet(`<form>
+    ${head('Esercente da verificare')}
+    <p class="muted">I prossimi pagamenti Apple Pay e le ricorrenti automatiche che contengono questo nome finiranno in Conferme → Da verificare.</p>
+    <label for="label">Nome dell’esercente</label>
+    <input id="label" name="label" maxlength="60" required autocomplete="off" placeholder="Amazon, Enel, Trenitalia…">
+    <div class="err" hidden></div>
+    <div class="sheet-foot"><button class="primary" type="submit">Aggiungi</button></div>
+  </form>`, async (fd) => {
+    const label = fd.get('label').trim()
+    if (!normMerchant(label)) throw new Error('Scrivi il nome di un esercente')
+    await api.addWatch(label)
+    s.close()
+    toast('Aggiunto')
+    refresh()
+  })
 }
 
 function openRec (r) {
@@ -803,8 +863,16 @@ const ACTIONS = {
     const cat = card.querySelector('select').value || null
     const remember = card.querySelector('[name="remember"]')?.checked ?? false
     await api.setCategory(id, cat, remember)
+    if (state.tx.get(id)?.to_verify) await api.verifyTx(id)
     toast('Confermata')
     refresh()
+  },
+  verify: async (id) => { await api.verifyTx(id); toast('Verificata'); refresh() },
+  'new-watch': () => openWatch(),
+  unwatch: async (id) => {
+    const w = state.watch.find(x => x.id === id)
+    if (!confirm(`Smettere di controllare sempre “${w?.label}”? Le spese già in “Da verificare” restano lì.`)) return
+    await api.removeWatch(id); toast('Rimosso'); refresh()
   },
   'edit-rec': (id) => openRec(state.rec.find(r => r.id === id)),
   'new-rec': () => openRec(null),
