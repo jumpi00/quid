@@ -84,6 +84,7 @@ label.check { display: flex; align-items: center; font-size: 15px; margin: 12px 
 i.ico { font-style: normal; font-weight: 600; line-height: 28px; font-size: 14px; text-align: center; color: var(--bg); }
 img.ico { object-fit: contain; background: var(--bg); border: 1px solid var(--soft); }
 .ico.lg { width: 52px; height: 52px; line-height: 52px; font-size: 24px; }
+.nav-space { width: 74px; }
 .merchant-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
 .merchant-head h2 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; min-width: 0; }
 .filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }

@@ -11,6 +11,7 @@ Gestionale spese personale: registra in automatico i pagamenti Apple Pay (tramit
 - Ogni tabella ha Row Level Security: ogni riga appartiene a un utente, e l'app legge e scrive solo con una sessione verificata in due passaggi (`aal2`).
 - Il ruolo anonimo può chiamare solo `ingest_applepay`, `daily_check` (entrambe richiedono un token personale) e `keepalive`.
 - I token dei Comandi Rapidi sono 256 bit casuali. Nel database c'è solo l'hash SHA-256, e si possono revocare dall'app.
+- Le schede esercente sono comuni a tutti gli utenti: le legge chi è loggato, le modifica solo un admin (tabella `app_admins`, gestita solo dal SQL Editor).
 - Iscrizioni chiuse: gli account si creano solo dalla dashboard di Supabase.
 - Content Security Policy restrittiva: nessuno script esterno, la libreria Supabase è nel repo (`vendor/`).
 - Dal telefono arrivano solo importo, esercente e nome della carta: mai numeri di carta o dati bancari.
@@ -18,7 +19,7 @@ Gestionale spese personale: registra in automatico i pagamenti Apple Pay (tramit
 ## Setup Supabase (una volta)
 
 1. Nuovo progetto, regione UE.
-2. SQL Editor → esegui in ordine tutti i file di `sql/`, da `001` a `006`.
+2. SQL Editor → esegui in ordine tutti i file di `sql/`, da `001` a `007`.
 3. Authentication → Sign In / Providers → **Allow new users to sign up: OFF**.
 4. Authentication → Users → **Add user** → la tua email, "Auto Confirm User".
 5. Authentication → Emails → template **Magic Link**: aggiungi `{{ .Token }}` nel testo, così arriva il codice.

@@ -15,9 +15,10 @@ export function createDemoApi () {
   const rules = []
   const watch = [{ id: uid(), label: 'Amazon', pattern: 'amazon' }]
   const merchants = [
-    { id: uid(), name: 'ATM Milano', category_id: cat('Trasporti'), logo: null, deferred: true, settle_days: 2, est_amount: 2.2, daily_cap: 7.6, merge_daily: true, pass_minutes: 90, aliases: [{ label: 'ATM', pattern: 'atm' }] },
-    { id: uid(), name: 'Esselunga', category_id: cat('Spesa'), logo: null, deferred: false, settle_days: 2, est_amount: null, daily_cap: null, merge_daily: false, pass_minutes: null, aliases: [{ label: 'Esselunga', pattern: 'esselunga' }] }
+    { id: uid(), name: 'ATM Milano', category: 'Trasporti', logo: null, deferred: true, settle_days: 2, est_amount: 2.2, daily_cap: 7.6, merge_daily: true, pass_minutes: 90, aliases: [{ label: 'ATM', pattern: 'atm' }] },
+    { id: uid(), name: 'Esselunga', category: 'Spesa', logo: null, deferred: false, settle_days: 2, est_amount: null, daily_cap: null, merge_daily: false, pass_minutes: null, aliases: [{ label: 'Esselunga', pattern: 'esselunga' }] }
   ]
+  let prefs = []
   const merchantOf = (text) => merchants.flatMap(m => m.aliases.map(a => ({ m, p: a.pattern })))
     .filter(x => (' ' + norm(text) + ' ').includes(' ' + x.p + ' ')).sort((a, b) => b.p.length - a.p.length)[0]?.m
   const methods = [
@@ -90,8 +91,11 @@ export function createDemoApi () {
     verifyTx: async (id) => { tx.find(y => y.id === id).to_verify = false },
     settleTx: async (id, amount) => Object.assign(tx.find(y => y.id === id), { amount, settle_on: null, needs_review: false, to_verify: false }),
     snoozeTx: async (id, date) => { tx.find(y => y.id === id).settle_on = date },
+    // ?demo&utente = come la vede chi non è admin
+    isAdmin: async () => !new URLSearchParams(location.search).has('utente'),
+    merchantPrefs: async () => clone(prefs),
     merchants: async () => clone(merchants.sort((a, b) => a.name.localeCompare(b.name))),
-    saveMerchant: async ({ applyPast, aliases, ...m }) => {
+    saveMerchant: async ({ applyPast, aliases, category_id: catId, ...m }) => {
       const list = aliases.map(label => ({ label, pattern: norm(label) })).filter((a, i, all) => a.pattern && all.findIndex(b => b.pattern === a.pattern) === i)
       for (const a of list) {
         const other = merchants.find(x => x.id !== m.id && x.aliases.some(b => b.pattern === a.pattern))
@@ -100,10 +104,11 @@ export function createDemoApi () {
       if (!list.length) throw new Error('Aggiungi almeno un nome con cui compare sulla carta')
       let row = merchants.find(x => x.id === m.id)
       if (!row) merchants.push(row = { id: uid() })
-      Object.assign(row, { ...m, id: row.id, aliases: list })
-      if (row.category_id) {
+      Object.assign(row, { ...m, id: row.id, aliases: list, category: cats.find(c => c.id === catId)?.name || null })
+      if (catId) {
+        prefs = prefs.filter(p => p.merchant_id !== row.id)
         tx.filter(y => y.kind === 'expense' && (applyPast || y.needs_review) && merchantOf(y.merchant) === row)
-          .forEach(y => Object.assign(y, { category_id: row.category_id, needs_review: false }))
+          .forEach(y => Object.assign(y, { category_id: catId, needs_review: false }))
       }
       return row.id
     },
@@ -121,8 +126,10 @@ export function createDemoApi () {
       const x = tx.find(y => y.id === id)
       Object.assign(x, { category_id: categoryId, needs_review: false })
       if (remember && x.merchant) {
-        rules.push({ pattern: norm(x.merchant), category_id: categoryId })
-        tx.filter(y => y.needs_review && norm(y.merchant) === norm(x.merchant))
+        const m = merchantOf(x.merchant)
+        if (m) prefs = [...prefs.filter(p => p.merchant_id !== m.id), { merchant_id: m.id, category_id: categoryId }]
+        else rules.push({ pattern: norm(x.merchant), category_id: categoryId })
+        tx.filter(y => y.needs_review && (m ? merchantOf(y.merchant) === m : norm(y.merchant) === norm(x.merchant)))
           .forEach(y => Object.assign(y, { category_id: categoryId, needs_review: false }))
       }
     },

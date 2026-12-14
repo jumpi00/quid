@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141015'
-import { createApi } from './api.js?v=202612141015'
-import { createDemoApi } from './demo.js?v=202612141015'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141024'
+import { createApi } from './api.js?v=202612141024'
+import { createDemoApi } from './demo.js?v=202612141024'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -27,7 +27,7 @@ async function checkUpdate () {
 
 let sb = null
 let api = null
-const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], merchants: [], merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
+const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
@@ -79,6 +79,9 @@ function merchantOf (text) {
   if (!merchantCache.has(n)) merchantCache.set(n, aliasIndex.find(x => hasWords(n, x.p))?.m || null)
   return merchantCache.get(n)
 }
+// la scheda è comune e indica un nome di categoria: qui diventa la categoria di questo utente
+const commonCat = (m) => m?.category ? state.cats.find(c => !c.archived && c.name === m.category) || state.cats.find(c => !c.archived && c.base === m.category) : null
+const ownCat = (m) => state.prefs.find(p => p.merchant_id === m.id)?.category_id
 const payee = (t) => merchantOf(t.merchant)?.name || t.merchant
 // logo della scheda, altrimenti l'iniziale; quadrato nero se l'esercente non ha una scheda
 const icon = (m, cls = '') => m?.logo
@@ -142,7 +145,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141015" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -166,7 +169,7 @@ async function authGate () {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141015" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -212,7 +215,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141015" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -239,7 +242,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141015" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -268,10 +271,12 @@ async function main () {
 async function refresh () {
   state.allTx = null   // la ricerca ricarica i dati aggiornati
   await guard(async () => {
-    const [cats, inbox, methods, watch, merchants] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants()])
+    const [cats, inbox, methods, watch, merchants, prefs, admin] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin()])
     state.cats = cats
     state.methods = methods
     state.watch = watch
+    state.prefs = prefs
+    state.admin = admin
     setMerchants(merchants)
     state.inbox = inbox
     inbox.forEach(t => state.tx.set(t.id, t))
@@ -285,7 +290,7 @@ async function render () {
   const n = state.inbox.filter(isDue).length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141015" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -490,7 +495,7 @@ const VIEWS = {
       <div class="actions"><button data-act="new-method">Nuovo metodo</button></div>
 
       <h3>Esercenti</h3>
-      <p class="muted">La scheda raccoglie tutte le spese di un esercente, anche se sulla carta compare con nomi diversi.</p>
+      <p class="muted">La scheda raccoglie tutte le spese di un esercente, anche se sulla carta compare con nomi diversi. ${state.admin ? 'Sei admin: le schede che crei valgono per tutti gli utenti.' : 'Le schede le gestisce l’admin di Quid.'}</p>
       <div class="actions"><button data-act="merchants">Apri gli esercenti</button></div>
 
       <h3>Esercenti da verificare</h3>
@@ -531,12 +536,12 @@ const VIEWS = {
     state.merchants.filter(m => !seen.has('m:' + m.id)).forEach(m => groups.push({ key: 'm:' + m.id, m, name: m.name, total: 0, n: 0 }))
     const mine = groups.filter(g => g.m); const loose = groups.filter(g => !g.m)
     v.innerHTML = `
-      <div class="month-nav"><button data-nav="mese">Indietro</button><h2>Esercenti</h2><button data-act="new-merchant">Nuova</button></div>
+      <div class="month-nav"><button data-nav="mese">Indietro</button><h2>Esercenti</h2>${state.admin ? '<button data-act="new-merchant">Nuova</button>' : '<span class="nav-space"></span>'}</div>
       <input id="mq" class="search" type="search" placeholder="Cerca un esercente" autocomplete="off">
       <h3>Con scheda</h3>
-      ${mine.map(merchantRow).join('') || '<p class="empty">Nessuna scheda. Tocca un esercente qui sotto per crearla.</p>'}
+      ${mine.map(merchantRow).join('') || `<p class="empty">Nessuna scheda.${state.admin ? ' Tocca un esercente qui sotto per crearla.' : ''}</p>`}
       <h3>Senza scheda</h3>
-      <p class="muted">Nomi così come arrivano dalla carta. Toccane uno per creare la scheda o unirlo a una che c’è già.</p>
+      <p class="muted">Nomi così come arrivano dalla carta.${state.admin ? ' Toccane uno per creare la scheda o unirlo a una che c’è già.' : ''}</p>
       ${loose.map(merchantRow).join('') || '<p class="empty">Nessuno: ogni esercente ha la sua scheda.</p>'}`
   },
 
@@ -573,10 +578,10 @@ const VIEWS = {
         <select data-mf="cat" aria-label="Categoria">${opt('', 'Categoria', f.cat)}${[...new Set(all.map(t => t.category_id || 'none'))].map(c => opt(c, c === 'none' ? 'Da categorizzare' : catName(c), f.cat)).join('')}</select>
         <select data-mf="card" aria-label="Pagato con">${opt('', 'Carta', f.card)}${[...new Set(all.map(payWith))].map(c => opt(c, c, f.card)).join('')}</select>
       </div>
-      <div class="actions">${m
+      ${state.admin ? `<div class="actions">${m
         ? `<button data-act="edit-merchant" data-id="${m.id}">Modifica scheda</button>`
-        : `<button class="primary" data-act="new-merchant">Crea la scheda</button>${state.merchants.length ? '<button data-act="join-merchant">Unisci a una scheda</button>' : ''}`}</div>
-      ${m ? `<p class="compare">${[m.category_id ? 'Categoria fissa: ' + esc(catName(m.category_id)) : '', m.deferred ? 'Importo provvisorio' : ''].filter(Boolean).join(' · ')}</p>
+        : `<button class="primary" data-act="new-merchant">Crea la scheda</button>${state.merchants.length ? '<button data-act="join-merchant">Unisci a una scheda</button>' : ''}`}</div>` : ''}
+      ${m ? `<p class="compare">${[ownCat(m) ? 'Categoria scelta da te: ' + esc(catName(ownCat(m))) : m.category ? 'Categoria: ' + esc(commonCat(m)?.name || m.category) : '', m.deferred ? 'Importo provvisorio' : ''].filter(Boolean).join(' · ')}</p>
         <p class="compare">Riconosce: ${m.aliases.map(a => esc(a.label)).join(', ')}</p>` : ''}
       ${names.size > 1 ? `<p class="compare">Sulla carta: ${[...names].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, c]) => `${esc(n)} (${c})`).join(', ')}</p>` : ''}
       ${[...days].map(([d, l]) => `<div class="day">${esc(fmtDay(d))}${d.slice(0, 4) !== String(y) ? ' ' + d.slice(0, 4) : ''}</div>${l.map(t => txRow(t)).join('')}`).join('') || '<p class="empty">Nessuna spesa con questi filtri.</p>'}`
@@ -955,9 +960,11 @@ async function openMerchant (m, seed = '') {
   const names = await cardNames()
   let aliases = m ? m.aliases.map(a => a.label) : seed ? [seed] : []
   let logo = m?.logo || null
+  const fixed = commonCat(m)?.id
   const num = (id, label, value, hint, mode = 'decimal') => `<div><label for="${id}">${label}</label><input id="${id}" name="${id}" inputmode="${mode}" autocomplete="off" value="${esc(amountInput(value))}" placeholder="${hint}"></div>`
   const s = openSheet(`<form>
     ${head(m ? 'Scheda esercente' : 'Nuova scheda esercente')}
+    <p class="muted">Nome, nomi sulla carta, logo e importo provvisorio valgono per tutti gli utenti di Quid, e tutti possono vederli.</p>
     <label for="name">Nome</label>
     <input id="name" name="name" maxlength="60" required autocomplete="off" value="${esc(m?.name ?? seed)}" placeholder="Amazon">
 
@@ -968,12 +975,12 @@ async function openMerchant (m, seed = '') {
     <p class="muted hint after" id="alias-info"></p>
     <div id="alias-sugg"></div>
 
-    <label for="category">Categoria fissa</label>
+    <label for="category">Categoria predefinita</label>
     <select id="category" name="category">
       <option value="">Nessuna: la sceglie Quid</option>
-      ${state.cats.filter(c => !c.archived || c.id === m?.category_id).map(c => `<option value="${c.id}" ${c.id === m?.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+      ${state.cats.filter(c => !c.archived || c.id === fixed).map(c => `<option value="${c.id}" ${c.id === fixed ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
     </select>
-    <label class="check" id="past" hidden><input type="checkbox" name="past">Applicala anche alle spese già registrate</label>
+    <label class="check" id="past" hidden><input type="checkbox" name="past">Applicala anche alle mie spese già registrate</label>
 
     <label>Logo</label>
     <div class="inline logo-row"><span id="logo"></span><button type="button" id="logo-pick">Scegli immagine</button><button type="button" id="logo-del">Togli</button></div>
@@ -1053,7 +1060,7 @@ async function openMerchant (m, seed = '') {
   $('#aliases').addEventListener('click', (e) => { const i = e.target.dataset.rm; if (i !== undefined) { aliases.splice(Number(i), 1); drawNames() } })
   $('#alias-sugg').addEventListener('click', (e) => { if (e.target.dataset.name) addName(e.target.dataset.name) })
   $('#category').addEventListener('change', (e) => { $('#past').hidden = !e.target.value })
-  $('#past').hidden = !m?.category_id
+  $('#past').hidden = !fixed
   $('#logo-pick').addEventListener('click', () => $('#logo-file').click())
   $('#logo-file').addEventListener('change', (e) => guard(async () => { if (e.target.files[0]) { logo = await readLogo(e.target.files[0]); drawLogo() } }))
   $('#logo-del').addEventListener('click', () => { logo = null; $('#logo-file').value = ''; drawLogo() })
@@ -1066,7 +1073,7 @@ async function openMerchant (m, seed = '') {
     drawDeferred()
   })
   $('[data-del]')?.addEventListener('click', () => guard(async () => {
-    if (!confirm(`Eliminare la scheda “${m.name}”? Le spese restano, con i nomi originali della carta.`)) return
+    if (!confirm(`Eliminare la scheda “${m.name}” per tutti gli utenti? Le spese restano, con i nomi originali della carta.`)) return
     await api.deleteMerchant(m.id)
     s.close()
     toast('Scheda eliminata')
@@ -1085,7 +1092,7 @@ async function openJoin () {
     ${state.merchants.map(m => `<button class="tx" data-id="${m.id}">${icon(m)}<span class="grow">${esc(m.name)}</span></button>`).join('')}`)
   s.querySelectorAll('.tx').forEach(b => b.addEventListener('click', () => guard(async () => {
     const m = state.merchants.find(x => x.id === b.dataset.id)
-    await api.saveMerchant({ ...m, aliases: [...m.aliases.map(a => a.label), name], applyPast: false })
+    await api.saveMerchant({ ...m, category_id: commonCat(m)?.id || null, aliases: [...m.aliases.map(a => a.label), name], applyPast: false })
     s.close()
     toast('Unito a ' + m.name)
     state.merchantKey = 'm:' + m.id

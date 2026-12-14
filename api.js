@@ -69,6 +69,9 @@ export function createApi (sb, url) {
     setCategory: async (id, categoryId, remember) =>
       ok(await sb.rpc('set_category', { p_tx: id, p_category: categoryId, p_remember: remember })),
 
+    isAdmin: async () => ok(await sb.rpc('is_admin')) === true,
+    // categoria scelta per sé per una scheda comune
+    merchantPrefs: async () => ok(await sb.from('merchant_prefs').select('merchant_id,category_id')),
     merchants: async () =>
       ok(await sb.from('merchants').select('*,merchant_aliases(label,pattern)').order('name'))
         .map(({ merchant_aliases: aliases, ...m }) => ({ ...m, aliases })),
