@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141032'
-import { createApi } from './api.js?v=202612141032'
-import { createDemoApi } from './demo.js?v=202612141032'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141037'
+import { createApi } from './api.js?v=202612141037'
+import { createDemoApi } from './demo.js?v=202612141037'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -12,7 +12,10 @@ const isDemo = new URLSearchParams(location.search).has('demo')
 const VERSION = new URL(import.meta.url).searchParams.get('v') || 'dev'
 
 // GitHub Pages fa tenere la pagina in cache 10 minuti: se online c'è una versione più nuova, ricarica
+// aperta dal pulsante della mail: niente ricarica automatica, perderebbe il link
+const fromMail = location.hash.startsWith('#accesso=')
 async function checkUpdate () {
+  if (fromMail) return
   try {
     const html = await (await fetch('./?check=' + Date.now(), { cache: 'no-store' })).text()
     const live = html.match(/app\.js\?v=(\d+)/)?.[1]
@@ -145,7 +148,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -158,7 +161,8 @@ async function boot () {
 
 async function authGate () {
   const { data: { session } } = await sb.auth.getSession()
-  if (!session) return renderLogin()
+  const link = takeMailLink()
+  if (!session) return link ? loginFromMail(link) : renderLogin()
   state.email = session.user.email
   const { data: aal, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel()
   if (error) return renderLogin(error.message)
@@ -167,16 +171,58 @@ async function authGate () {
   return renderMfaEnroll()
 }
 
+// ---- pulsante "Accedi su questo dispositivo" nella mail: #accesso=<hash>&codice=<codice>
+// Sta dopo il # così non arriva mai a un server, e si toglie subito dall'indirizzo.
+const hasMailLink = () => location.hash.startsWith('#accesso=')
+function takeMailLink () {
+  if (!hasMailLink()) return null
+  const p = new URLSearchParams(location.hash.slice(1))
+  history.replaceState(null, '', location.pathname + location.search)
+  const hash = p.get('accesso'); const code = p.get('codice')
+  return /^[\w-]{20,200}$/.test(hash) ? { hash, code: /^\d{6,10}$/.test(code || '') ? code : '' } : null
+}
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const inApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
+const OTP_KEY = 'quid-codice-chiesto'
+
+async function loginFromMail ({ hash, code }) {
+  const enter = async () => {
+    const { error } = await sb.auth.verifyOtp({ token_hash: hash, type: 'email' })
+    localStorage.removeItem(OTP_KEY)
+    if (error) return renderLogin('Il link non è più valido: chiedi un nuovo codice.')
+    return authGate()
+  }
+  const phone = isIos() && !inApp()
+  // entra da solo se il codice è stato chiesto da questo browser nell'ultima ora. Altrimenti serve un tocco:
+  // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
+  if (!phone && Date.now() - Number(localStorage.getItem(OTP_KEY)) < 3600000) return enter()
+  $app.innerHTML = `
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
+    ${phone && code ? `
+    <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e incollalo.</p>
+    <div class="mono">${esc(code)}</div>
+    <div class="sheet-foot"><button class="primary" type="button" id="copy-code">Copia il codice</button></div>
+    <div class="sheet-foot"><button type="button" id="enter">Accedi qui in Safari</button></div>`
+    : `<p>Vuoi accedere a Quid su questo dispositivo?</p>
+    <p class="muted">Continua solo se hai chiesto tu il codice.</p>
+    <div class="sheet-foot"><button class="primary" type="button" id="enter">Accedi</button></div>`}`
+  $app.querySelector('#enter').addEventListener('click', (e) => { e.target.disabled = true; guard(enter) })
+  $app.querySelector('#copy-code')?.addEventListener('click', () => guard(async () => {
+    await navigator.clipboard.writeText(code)
+    toast('Codice copiato: ora apri Quid dalla Home')
+  }))
+}
+
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
       <div class="sheet-foot"><button class="primary" type="submit">Inviami il codice</button></div>
     </form>
     <form id="code" hidden>
-      <p class="muted">Se l'indirizzo è autorizzato riceverai un codice via email.</p>
+      <p class="muted">Se l'indirizzo è autorizzato riceverai una mail. ${isIos() && inApp() ? 'Inserisci qui il codice che contiene.' : 'Tocca il pulsante nella mail se la apri su questo dispositivo, oppure inserisci qui il codice.'}</p>
       <label for="otp">Codice ricevuto via email</label>
       <input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required>
       <div class="sheet-foot"><button class="primary" type="submit">Accedi</button></div>
@@ -193,6 +239,7 @@ function renderLogin (msg = '') {
     e.submitter.disabled = false
     // non diciamo se l'email esiste: mostriamo comunque il campo codice
     if (error && /rate|limit|seconds/i.test(error.message)) return fail('Troppi tentativi: riprova tra qualche minuto.')
+    localStorage.setItem(OTP_KEY, Date.now())
     e.target.hidden = true
     $app.querySelector('#code').hidden = false
     $app.querySelector('#otp').focus()
@@ -204,6 +251,7 @@ function renderLogin (msg = '') {
     const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' })
     e.submitter.disabled = false
     if (error) return fail('Codice non valido o scaduto.')
+    localStorage.removeItem(OTP_KEY)
     authGate()
   })
 }
@@ -215,7 +263,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -242,7 +290,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -290,7 +338,7 @@ async function render () {
   const n = state.inbox.filter(isDue).length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -1378,5 +1426,9 @@ document.addEventListener('visibilitychange', () => {
   if (api && state.cats.length && !$sheet.open && !document.activeElement?.matches('.settle input')) refresh().then(openTarget)
 })
 checkUpdate()
+
+// pulsante della mail aperto in una scheda dove Quid c'è già, oppure accesso fatto in un'altra scheda
+window.addEventListener('hashchange', () => { if (sb && hasMailLink()) guard(authGate) })
+window.addEventListener('storage', (e) => { if (e.key === 'quid-auth' && e.newValue && document.getElementById('login')) guard(authGate) })
 
 boot()

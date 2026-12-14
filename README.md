@@ -22,7 +22,7 @@ Gestionale spese personale: registra in automatico i pagamenti Apple Pay (tramit
 2. SQL Editor → esegui in ordine tutti i file di `sql/`, da `001` a `007`.
 3. Authentication → Sign In / Providers → **Allow new users to sign up: OFF**.
 4. Authentication → Users → **Add user** → la tua email, "Auto Confirm User".
-5. Authentication → Emails → template **Magic Link**: aggiungi `{{ .Token }}` nel testo, così arriva il codice.
+5. Authentication → Emails → template **Magic Link**: incolla [docs/email-accesso.html](docs/email-accesso.html) (codice + pulsante "Accedi su questo dispositivo").
 6. Authentication → URL Configuration → Site URL `https://jumpi00.github.io/quid/`.
 7. Project Settings → API: copia Project URL e **publishable key** in `config.js`.
 
