@@ -44,6 +44,8 @@ Prima di tutto, in Quid → **Impostazioni → Collega un iPhone**, genera un to
 
 Risultato: dopo ogni pagamento arriva una notifica tipo `Quid: 12,50 € · Esselunga → Spesa`.
 
+> Se attivi le notifiche di Quid ([guida](notifiche.md)), elimina l'azione B: la notifica la manda l'app, e toccandola si apre la spesa.
+
 ---
 
 ## 2. Automazione "Controllo giornaliero"

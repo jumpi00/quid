@@ -80,6 +80,24 @@ label.check { display: flex; align-items: center; font-size: 15px; margin: 12px 
 .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .logo { width: 28px; height: 28px; display: block; }
 .ico { flex: none; display: inline-block; width: 28px; height: 28px; background: var(--fg); }
+/* iniziale o logo dell'esercente */
+i.ico { font-style: normal; font-weight: 600; line-height: 28px; font-size: 14px; text-align: center; color: var(--bg); }
+img.ico { object-fit: contain; background: var(--bg); border: 1px solid var(--soft); }
+.ico.lg { width: 52px; height: 52px; line-height: 52px; font-size: 24px; }
+.merchant-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+.merchant-head h2 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; min-width: 0; }
+.filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.filters select { padding-left: 8px; padding-right: 24px; background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; text-overflow: ellipsis; }
+.inline { display: flex; gap: 8px; align-items: center; }
+.inline input { flex: 1; }
+.inline button { flex: none; }
+.hint.after { margin: 8px 0; }
+.chips button { font-size: 14px; padding: 7px 10px; min-height: 0; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+fieldset { border: 0; border-left: 1px solid var(--line); margin: 0; padding: 0 0 0 12px; min-width: 0; }
+.two > div { min-width: 0; }
+.two { align-items: end; }
+.list-row span { min-width: 0; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
 .with-ico { display: flex; align-items: center; gap: 10px; }
 .with-ico .ico { width: 20px; height: 20px; }
 .tx .grow { flex: 1; min-width: 0; }

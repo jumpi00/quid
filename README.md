@@ -18,12 +18,16 @@ Gestionale spese personale: registra in automatico i pagamenti Apple Pay (tramit
 ## Setup Supabase (una volta)
 
 1. Nuovo progetto, regione UE.
-2. SQL Editor → esegui `sql/001_schema.sql`, poi `sql/002_dictionary.sql`.
+2. SQL Editor → esegui in ordine tutti i file di `sql/`, da `001` a `006`.
 3. Authentication → Sign In / Providers → **Allow new users to sign up: OFF**.
 4. Authentication → Users → **Add user** → la tua email, "Auto Confirm User".
 5. Authentication → Emails → template **Magic Link**: aggiungi `{{ .Token }}` nel testo, così arriva il codice.
 6. Authentication → URL Configuration → Site URL `https://jumpi00.github.io/quid/`.
 7. Project Settings → API: copia Project URL e **publishable key** in `config.js`.
+
+## Notifiche
+
+Vedi [docs/notifiche.md](docs/notifiche.md).
 
 ## Comando Rapido
 

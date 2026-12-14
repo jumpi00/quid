@@ -14,6 +14,12 @@ export function createDemoApi () {
   const cat = (n) => cats.find(c => c.name === n).id
   const rules = []
   const watch = [{ id: uid(), label: 'Amazon', pattern: 'amazon' }]
+  const merchants = [
+    { id: uid(), name: 'ATM Milano', category_id: cat('Trasporti'), logo: null, deferred: true, settle_days: 2, est_amount: 2.2, daily_cap: 7.6, merge_daily: true, pass_minutes: 90, aliases: [{ label: 'ATM', pattern: 'atm' }] },
+    { id: uid(), name: 'Esselunga', category_id: cat('Spesa'), logo: null, deferred: false, settle_days: 2, est_amount: null, daily_cap: null, merge_daily: false, pass_minutes: null, aliases: [{ label: 'Esselunga', pattern: 'esselunga' }] }
+  ]
+  const merchantOf = (text) => merchants.flatMap(m => m.aliases.map(a => ({ m, p: a.pattern })))
+    .filter(x => (' ' + norm(text) + ' ').includes(' ' + x.p + ' ')).sort((a, b) => b.p.length - a.p.length)[0]?.m
   const methods = [
     { id: uid(), name: 'Contanti', type: 'cash', position: 1, archived: false },
     { id: uid(), name: 'Revolut', type: 'card', position: 2, archived: false }
@@ -24,13 +30,14 @@ export function createDemoApi () {
   ]
   const t = (days, amount, merchant, c, extra = {}) => ({
     id: uid(), kind: 'expense', method_id: null, amount, merchant, note: '', category_id: c ? cat(c) : null, card: 'Revolut Visa',
-    source: 'applepay', status: 'confirmed', needs_review: false, to_verify: false, recurring_id: null,
+    source: 'applepay', status: 'confirmed', needs_review: false, to_verify: false, recurring_id: null, settle_on: null, passes: 1,
     occurred_on: daysAgo(days), created_at: new Date(Date.now() - days * 864e5).toISOString(), ...extra
   })
   const tx = [
     t(0, 23.4, 'Esselunga', 'Spesa'),
     t(0, 1.3, 'Bar Centrale', 'Ristoranti e bar', { needs_review: true }),
-    t(1, 2.2, 'ATM Milano', 'Trasporti'),
+    t(2, 6.6, 'ATM - Azienda Trasporti Milanesi', 'Trasporti', { settle_on: daysAgo(0), passes: 3 }),
+    t(0, 2.2, 'ATM - Azienda Trasporti Milanesi', 'Trasporti', { settle_on: daysAgo(-2) }),
     t(2, 64.1, 'Esselunga', 'Spesa'),
     t(2, 34.99, 'AMZN Amazon EU', 'Shopping', { to_verify: true }),
     t(3, 38, 'Pizzeria Da Mario', 'Ristoranti e bar'),
@@ -40,10 +47,11 @@ export function createDemoApi () {
     t(5, 1650, 'Stipendio', null, { kind: 'income', source: 'manual', card: '' }),
     // mesi scorsi, per il confronto e la media dei risparmi
     t(35, 1650, 'Stipendio', null, { kind: 'income', source: 'manual', card: '' }),
-    t(31, 58.3, 'Esselunga', 'Spesa'),
+    t(31, 58.3, 'ESSELUNGA VIALE PIAVE', 'Spesa'),
     t(33, 24, 'Trattoria Milanese', 'Ristoranti e bar'),
     t(36, 9.99, 'Spotify', 'Abbonamenti'),
     t(38, 2.2, 'ATM Milano', 'Trasporti'),
+    t(37, 12.5, 'Amazon.it', 'Shopping'),
     t(40, 71.5, 'Esselunga', 'Spesa'),
     t(1, 650, 'Affitto', 'Casa', { source: 'recurring', status: 'pending', recurring_id: rec[0].id })
   ]
@@ -61,9 +69,10 @@ export function createDemoApi () {
     },
     month: async (from, to) => clone(tx.filter(x => x.status === 'confirmed' && x.occurred_on >= from && x.occurred_on <= to)
       .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at))),
-    inbox: async () => clone(tx.filter(x => x.status === 'pending' || x.needs_review || x.to_verify)
+    inbox: async () => clone(tx.filter(x => x.status === 'pending' || x.needs_review || x.to_verify || x.settle_on)
       .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))),
     all: async () => clone(tx),
+    getTx: async (id) => clone(tx.find(x => x.id === id) || null),
     saveTx: async (x) => {
       if (x.id) Object.assign(tx.find(y => y.id === x.id), x)
       else tx.push({ ...t(0, 0, ''), source: 'manual', card: '', needs_review: false, ...x, id: uid() })
@@ -79,6 +88,26 @@ export function createDemoApi () {
       tx.forEach(x => { if (x.method_id === id) x.method_id = null })
     },
     verifyTx: async (id) => { tx.find(y => y.id === id).to_verify = false },
+    settleTx: async (id, amount) => Object.assign(tx.find(y => y.id === id), { amount, settle_on: null, needs_review: false, to_verify: false }),
+    snoozeTx: async (id, date) => { tx.find(y => y.id === id).settle_on = date },
+    merchants: async () => clone(merchants.sort((a, b) => a.name.localeCompare(b.name))),
+    saveMerchant: async ({ applyPast, aliases, ...m }) => {
+      const list = aliases.map(label => ({ label, pattern: norm(label) })).filter((a, i, all) => a.pattern && all.findIndex(b => b.pattern === a.pattern) === i)
+      for (const a of list) {
+        const other = merchants.find(x => x.id !== m.id && x.aliases.some(b => b.pattern === a.pattern))
+        if (other) throw new Error(`"${a.label}" è già nella scheda ${other.name}`)
+      }
+      if (!list.length) throw new Error('Aggiungi almeno un nome con cui compare sulla carta')
+      let row = merchants.find(x => x.id === m.id)
+      if (!row) merchants.push(row = { id: uid() })
+      Object.assign(row, { ...m, id: row.id, aliases: list })
+      if (row.category_id) {
+        tx.filter(y => y.kind === 'expense' && (applyPast || y.needs_review) && merchantOf(y.merchant) === row)
+          .forEach(y => Object.assign(y, { category_id: row.category_id, needs_review: false }))
+      }
+      return row.id
+    },
+    deleteMerchant: async (id) => merchants.splice(merchants.findIndex(x => x.id === id), 1),
     watch: async () => clone(watch.sort((a, b) => a.label.localeCompare(b.label))),
     addWatch: async (label) => {
       const pattern = norm(label)
