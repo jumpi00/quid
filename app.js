@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141024'
-import { createApi } from './api.js?v=202612141024'
-import { createDemoApi } from './demo.js?v=202612141024'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141032'
+import { createApi } from './api.js?v=202612141032'
+import { createDemoApi } from './demo.js?v=202612141032'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -145,7 +145,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -169,7 +169,7 @@ async function authGate () {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -215,7 +215,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -242,7 +242,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -290,7 +290,7 @@ async function render () {
   const n = state.inbox.filter(isDue).length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141024" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141032" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -965,6 +965,18 @@ async function openMerchant (m, seed = '') {
   const s = openSheet(`<form>
     ${head(m ? 'Scheda esercente' : 'Nuova scheda esercente')}
     <p class="muted">Nome, nomi sulla carta, logo e importo provvisorio valgono per tutti gli utenti di Quid, e tutti possono vederli.</p>
+    <details class="tips">
+      <summary>Come compilarla bene</summary>
+      <ul>
+        <li><strong>Nome:</strong> corto e riconoscibile, senza città o codici. “Esselunga”, non “ESSELUNGA VIALE PIAVE”.</li>
+        <li><strong>Nomi sulla carta:</strong> solo la parte che non cambia mai, senza numeri o città. Se l’esercente usa sigle diverse aggiungile tutte, per esempio “Amazon” e “AMZN”.</li>
+        <li><strong>Parole generiche:</strong> evita “Bar”, “Market” o “Milano” da sole, prenderebbero anche altri esercenti. Controlla la riga “Riconosce…” prima di salvare.</li>
+        <li><strong>Categoria:</strong> quella giusta quasi sempre. Se l’esercente vende di tutto, lascia “Nessuna”.</li>
+        <li><strong>Logo:</strong> immagine quadrata, almeno 96 × 96 pixel, PNG o JPG. Meglio il simbolo che il logo con la scritta: negli elenchi è molto piccolo.</li>
+        <li><strong>Importo provvisorio:</strong> solo se la banca addebita la cifra vera giorni dopo.</li>
+        <li><strong>Privacy:</strong> niente nomi di persone, la scheda la vedono tutti.</li>
+      </ul>
+    </details>
     <label for="name">Nome</label>
     <input id="name" name="name" maxlength="60" required autocomplete="off" value="${esc(m?.name ?? seed)}" placeholder="Amazon">
 
@@ -985,6 +997,7 @@ async function openMerchant (m, seed = '') {
     <label>Logo</label>
     <div class="inline logo-row"><span id="logo"></span><button type="button" id="logo-pick">Scegli immagine</button><button type="button" id="logo-del">Togli</button></div>
     <input id="logo-file" type="file" accept="image/*" hidden>
+    <p class="muted hint after">Quadrata, almeno 96 × 96 pixel. Quid la riduce da sola; se non è quadrata o ha lo sfondo trasparente, aggiunge il bianco.</p>
 
     <label class="check"><input type="checkbox" name="deferred" ${m?.deferred ? 'checked' : ''}>Importo provvisorio (come ATM)</label>
     <p class="muted hint">Per chi fa solo una pre-autorizzazione e addebita la cifra vera giorni dopo: trasporti, benzina, hotel. Quid conta un importo provvisorio e poi ti chiede quello giusto.</p>

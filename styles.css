@@ -84,6 +84,10 @@ label.check { display: flex; align-items: center; font-size: 15px; margin: 12px 
 i.ico { font-style: normal; font-weight: 600; line-height: 28px; font-size: 14px; text-align: center; color: var(--bg); }
 img.ico { object-fit: contain; background: var(--bg); border: 1px solid var(--soft); }
 .ico.lg { width: 52px; height: 52px; line-height: 52px; font-size: 24px; }
+.tips { border: 1px solid var(--line); padding: 0 12px; margin: 12px 0; font-size: 14px; line-height: 1.45; }
+.tips summary { padding: 11px 0; cursor: pointer; font-weight: 600; }
+.tips ul { margin: 0; padding: 0 0 12px 18px; }
+.tips li { margin-top: 8px; }
 .nav-space { width: 74px; }
 .merchant-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
 .merchant-head h2 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; min-width: 0; }

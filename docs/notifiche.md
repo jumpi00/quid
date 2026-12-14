@@ -19,6 +19,7 @@ Verify JWT va disattivato perché a chiamare la funzione è il database, che non
 2. **Impostazioni → Notifiche → Attiva le notifiche** → Consenti.
 3. **Manda una prova** e toccala: deve aprirsi Quid su Conferme.
 4. Solo dopo che la prova funziona: Comandi Rapidi → Automazione → pagamento Apple Pay → elimina l'azione **Mostra notifica**. Altrimenti ne ricevi due per pagamento.
+   L'azione "Ottieni contenuti dell'URL" deve restare: è quella che registra la spesa. La notifica di Comandi Rapidi non può aprire Quid, quella di Quid sì.
 
 L'automazione giornaliera può restare: quando le notifiche di Quid sono attive, il server non le fa mostrare nulla.
 
