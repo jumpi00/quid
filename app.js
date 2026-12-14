@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141037'
-import { createApi } from './api.js?v=202612141037'
-import { createDemoApi } from './demo.js?v=202612141037'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141047'
+import { createApi } from './api.js?v=202612141047'
+import { createDemoApi } from './demo.js?v=202612141047'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -148,7 +148,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -184,6 +184,15 @@ function takeMailLink () {
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const inApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
 const OTP_KEY = 'quid-codice-chiesto'
+// email per cui è stato chiesto un codice nell'ultima ora: se iOS chiude l'app mentre leggi la mail, al ritorno non si riparte da capo
+function askedFor () {
+  try {
+    const r = JSON.parse(localStorage.getItem(OTP_KEY))
+    if (r?.email && Date.now() - r.at < 3600000) return r.email
+  } catch {}
+  localStorage.removeItem(OTP_KEY)
+  return ''
+}
 
 async function loginFromMail ({ hash, code }) {
   const enter = async () => {
@@ -195,11 +204,11 @@ async function loginFromMail ({ hash, code }) {
   const phone = isIos() && !inApp()
   // entra da solo se il codice è stato chiesto da questo browser nell'ultima ora. Altrimenti serve un tocco:
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
-  if (!phone && Date.now() - Number(localStorage.getItem(OTP_KEY)) < 3600000) return enter()
+  if (!phone && askedFor()) return enter()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
     ${phone && code ? `
-    <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e incollalo.</p>
+    <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
     <div class="mono">${esc(code)}</div>
     <div class="sheet-foot"><button class="primary" type="button" id="copy-code">Copia il codice</button></div>
     <div class="sheet-foot"><button type="button" id="enter">Accedi qui in Safari</button></div>`
@@ -215,7 +224,7 @@ async function loginFromMail ({ hash, code }) {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -226,11 +235,28 @@ function renderLogin (msg = '') {
       <label for="otp">Codice ricevuto via email</label>
       <input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required>
       <div class="sheet-foot"><button class="primary" type="submit">Accedi</button></div>
+      ${navigator.clipboard?.readText ? '<div class="sheet-foot"><button type="button" id="paste-code">Incolla il codice</button></div>' : ''}
+      <div class="sheet-foot"><button type="button" id="restart">Chiedi un altro codice</button></div>
     </form>
     <div class="err" ${msg ? '' : 'hidden'}>${esc(msg)}</div>`
   const err = $app.querySelector('.err')
   const fail = (m) => { err.textContent = m; err.hidden = false }
-  let email = ''
+  let email = askedFor()
+  const showCode = (on) => { $app.querySelector('#login').hidden = on; $app.querySelector('#code').hidden = !on; err.hidden = true }
+  if (email) { showCode(true); if (msg) fail(msg) }
+  $app.querySelector('#restart').addEventListener('click', () => {
+    localStorage.removeItem(OTP_KEY)
+    $app.querySelector('#email').value = email
+    showCode(false)
+  })
+  $app.querySelector('#paste-code')?.addEventListener('click', async () => {
+    let text = ''
+    try { text = await navigator.clipboard.readText() } catch { return fail('Non riesco a leggere gli appunti: tieni premuto sul campo e scegli Incolla.') }
+    const code = text.replace(/\s/g, '')
+    if (!/^\d{6,10}$/.test(code)) return fail('Negli appunti non c’è un codice: copialo dalla mail e riprova.')
+    $app.querySelector('#otp').value = code
+    $app.querySelector('#code').requestSubmit($app.querySelector('#code [type=submit]'))
+  })
   $app.querySelector('#login').addEventListener('submit', async (e) => {
     e.preventDefault()
     email = new FormData(e.target).get('email').trim().toLowerCase()
@@ -239,9 +265,8 @@ function renderLogin (msg = '') {
     e.submitter.disabled = false
     // non diciamo se l'email esiste: mostriamo comunque il campo codice
     if (error && /rate|limit|seconds/i.test(error.message)) return fail('Troppi tentativi: riprova tra qualche minuto.')
-    localStorage.setItem(OTP_KEY, Date.now())
-    e.target.hidden = true
-    $app.querySelector('#code').hidden = false
+    localStorage.setItem(OTP_KEY, JSON.stringify({ email, at: Date.now() }))
+    showCode(true)
     $app.querySelector('#otp').focus()
   })
   $app.querySelector('#code').addEventListener('submit', async (e) => {
@@ -263,7 +288,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -290,7 +315,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -338,7 +363,7 @@ async function render () {
   const n = state.inbox.filter(isDue).length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141037" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
