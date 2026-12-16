@@ -1,8 +1,9 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612160915'
-import { createApi } from './api.js?v=202612160915'
-import { createDemoApi } from './demo.js?v=202612160915'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612161057'
+import { createApi } from './api.js?v=202612161057'
+import { createDemoApi } from './demo.js?v=202612161057'
 
-const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
+// guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
+const GUIDE_URL = 'guida/'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
 const CAL_ICON = '<svg class="cal" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="5" width="17" height="15.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
 const $app = document.getElementById('app')
@@ -162,7 +163,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160915" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161057" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -220,7 +221,7 @@ async function loginFromMail ({ hash, code }) {
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
   if (!phone && askedFor()) return enter()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160915" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161057" alt="">Quid</h1>
     ${phone && code ? `
     <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
     <div class="mono">${esc(code)}</div>
@@ -238,7 +239,7 @@ async function loginFromMail ({ hash, code }) {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160915" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161057" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -302,7 +303,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160915" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161057" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -329,7 +330,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160915" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161057" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -378,7 +379,7 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160915" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161057" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -589,7 +590,7 @@ const VIEWS = {
           <span>${esc(t.label)}<small class="muted"><br>${t.last_used_at ? 'ultimo uso ' + esc(new Date(t.last_used_at).toLocaleString('it-IT')) : 'mai usato'}</small></span>
           <button data-act="revoke" data-id="${t.id}">Revoca</button>
         </div>`).join('') || '<p class="empty">Nessun iPhone collegato.</p>'}
-      <div class="actions"><button data-act="new-token">Collega un iPhone</button></div>
+      <div class="actions"><button data-act="new-token">Collega un iPhone</button><button data-act="guide">Guida con disegni</button></div>
 
       <h3>Notifiche</h3>
       <div id="push-box"></div>
@@ -1277,25 +1278,42 @@ async function openTarget () {
   })
 }
 
+// la guida sta in una finestra sua: così il token appena creato, che si vede una volta sola, non si perde
+function openGuide () {
+  const d = document.createElement('dialog')
+  d.className = 'guide'
+  d.setAttribute('aria-label', 'Guida Apple Pay')
+  d.innerHTML = `<div class="sheet-head"><button type="button" class="link" data-share>Copia il link</button><button type="button" data-close>Chiudi</button></div>
+    <iframe src="${GUIDE_URL}?v=${esc(VERSION)}" title="Guida Apple Pay"></iframe>`
+  d.querySelector('[data-close]').addEventListener('click', () => d.close())
+  d.querySelector('[data-share]').addEventListener('click', async (e) => {
+    const b = e.currentTarget
+    await navigator.clipboard.writeText(new URL(GUIDE_URL, location.href).href.split('?')[0])
+    b.textContent = 'Link copiato'
+  })
+  d.addEventListener('close', () => d.remove())
+  document.body.append(d)
+  d.showModal()
+}
+
 function openNewToken () {
   const s = openSheet(`<form>
     ${head('Collega un iPhone')}
     <label for="label">Nome del dispositivo</label>
     <input id="label" name="label" maxlength="40" value="iPhone" required>
+    <p class="muted hint after">La guida spiega ogni passo, in italiano e in inglese.</p>
+    <div class="actions"><button type="button" data-act="guide">Apri la guida</button></div>
     <div class="err" hidden></div>
     <div class="sheet-foot"><button class="primary" type="submit">Genera token</button></div>
   </form>`, async (fd) => {
     const token = await api.createToken(fd.get('label').trim())
-    const base = (SUPABASE_URL || 'https://TUO-PROGETTO.supabase.co') + '/rest/v1/rpc/'
     const field = (label, value) => `<label>${label}</label><div class="mono">${esc(value)}</div>
       <div class="actions"><button type="button" data-copy="${esc(value)}">Copia</button></div>`
     $sheet.innerHTML = `${head('Token creato')}
       <p><strong>Copialo adesso: non verrà più mostrato.</strong> Nel database resta solo una sua impronta cifrata.</p>
       ${field('Token', token)}
-      ${field('Indirizzo per i pagamenti', base + 'ingest_applepay')}
-      ${field('Indirizzo per il controllo giornaliero', base + 'daily_check')}
-      ${field('Chiave pubblica (intestazione apikey)', SUPABASE_KEY || 'chiave-pubblica')}
-      <p><a href="${GUIDE_URL}" target="_blank" rel="noopener noreferrer">Guida: come creare il Comando Rapido</a></p>
+      <div class="actions"><button type="button" data-act="guide">Apri la guida passo per passo</button></div>
+      <p class="muted hint after">Gli altri valori da copiare sono nella guida. Si apre qui sopra: chiudendola ritrovi il token.</p>
       <div class="sheet-foot"><button class="primary" type="button" data-close>Fatto</button></div>`
     $sheet.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { s.close(); refresh() }))
     $sheet.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
@@ -1401,6 +1419,7 @@ const ACTIONS = {
   'edit-method': (id) => openMethod(state.methods.find(m => m.id === id)),
   'new-method': () => openMethod(null),
   'new-token': () => openNewToken(),
+  guide: () => openGuide(),
   revoke: async (id) => {
     if (!confirm('Revocare questo token? Il Comando Rapido di quel dispositivo smetterà di funzionare.')) return
     await api.revokeToken(id); toast('Token revocato'); render()
@@ -1408,6 +1427,8 @@ const ACTIONS = {
   export: () => exportCsv(),
   logout: async () => { await disablePush(true); await sb?.auth.signOut(); location.reload() }
 }
+
+$sheet.addEventListener('click', (e) => { if (e.target.closest('[data-act="guide"]')) openGuide() })
 
 $app.addEventListener('click', (e) => {
   const nav = e.target.closest('[data-nav]')

@@ -19,7 +19,7 @@ Gestionale spese personale: registra in automatico i pagamenti Apple Pay (tramit
 ## Setup Supabase (una volta)
 
 1. Nuovo progetto, regione UE.
-2. SQL Editor → esegui in ordine tutti i file di `sql/`, da `001` a `007`.
+2. SQL Editor → esegui in ordine tutti i file di `sql/`, da `001` a `008`.
 3. Authentication → Sign In / Providers → **Allow new users to sign up: OFF**.
 4. Authentication → Users → **Add user** → la tua email, "Auto Confirm User".
 5. Authentication → Emails → template **Magic Link**: incolla [docs/email-accesso.html](docs/email-accesso.html) (codice + pulsante "Accedi su questo dispositivo").
@@ -32,7 +32,7 @@ Vedi [docs/notifiche.md](docs/notifiche.md).
 
 ## Comando Rapido
 
-Vedi [docs/comando-rapido.md](docs/comando-rapido.md).
+Guida con disegni, in italiano e in inglese: <https://jumpi00.github.io/quid/guida/> (sorgente in `guida/`). L'app la apre da Impostazioni → Apple Pay.
 
 ## Sviluppo
 
