@@ -59,6 +59,8 @@ export function createDemoApi (getKey) {
     t(1, 650, 'Affitto', 'Casa', { source: 'recurring', status: 'pending', recurring_id: rec[0].id })
   ]
   const tokens = []
+  // ?demo&nuovo = primo accesso di un utente nuovo
+  let fresh = new URLSearchParams(location.search).has('nuovo')
   // ?demo&bloccato = modalità riservata su un dispositivo nuovo (codice: 32 volte A)
   let vaultKey = new URLSearchParams(location.search).has('bloccato') ? 'A'.repeat(32) : ''
   const clone = (x) => JSON.parse(JSON.stringify(x))
@@ -66,11 +68,11 @@ export function createDemoApi (getKey) {
 
   return {
     demo: true,
-    start: async () => 0,
+    start: async () => { fresh = false; return 0 },
     vaultStatus: async () => !vaultKey ? 'off' : getKey() === vaultKey ? 'ok' : 'locked',
     vaultEnable: async () => { await wait(); vaultKey = getKey() },
     vaultDisable: async () => { await wait(); vaultKey = '' },
-    categories: async () => { await wait(); return clone(cats.sort((a, b) => a.position - b.position)) },
+    categories: async () => { await wait(); return fresh ? [] : clone(cats.sort((a, b) => a.position - b.position)) },
     saveCategory: async (c) => {
       if (c.id) Object.assign(cats.find(x => x.id === c.id), c)
       else cats.push({ id: uid(), archived: false, position: cats.length + 1, budget: null, ...c })

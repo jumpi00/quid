@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612162239'
-import { createApi } from './api.js?v=202612162239'
-import { createDemoApi } from './demo.js?v=202612162239'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612162244'
+import { createApi } from './api.js?v=202612162244'
+import { createDemoApi } from './demo.js?v=202612162244'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -185,7 +185,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -244,7 +244,7 @@ async function loginFromMail ({ hash, code }) {
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
   if (!phone && askedFor()) return enter()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
     ${phone && code ? `
     <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
     <div class="mono">${esc(code)}</div>
@@ -262,7 +262,7 @@ async function loginFromMail ({ hash, code }) {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -326,7 +326,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -353,7 +353,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -373,7 +373,14 @@ async function renderMfaVerify () {
 // ---------------------------------------------------------------- app
 
 async function main () {
-  if (await guard(() => api.vaultStatus()) === 'locked') return renderUnlock()
+  const vault = await guard(() => api.vaultStatus())
+  if (vault === 'locked') return renderUnlock()
+  // nessuna categoria = primo accesso: le crea api.start(), quindi la domanda compare una volta sola
+  if (vault === 'off' && (await guard(() => api.categories()))?.length === 0) return renderWelcome()
+  return enter()
+}
+
+async function enter () {
   await guard(() => api.start())
   await refresh()
   initPush()
@@ -401,12 +408,33 @@ async function refresh () {
   await render()
 }
 
+// primo accesso: la modalità riservata è già selezionata, ma si può scegliere di no
+function renderWelcome () {
+  $app.innerHTML = `
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h2>Come vuoi salvare le tue spese?</h2>
+    <form id="welcome">
+      <label class="option"><input type="radio" name="mode" value="vault" checked><span><strong>Modalità riservata</strong> (consigliata)<small>Nel database non c’è scritto di chi sono le spese. Ti diamo un codice di recupero da salvare: se lo perdi insieme a tutti i dispositivi collegati, le spese sono perse.</small></span></label>
+      <label class="option"><input type="radio" name="mode" value="account"><span><strong>Collegate all’account</strong><small>Per rientrare bastano email e verifica in due passaggi. Chi gestisce il database può vedere di chi sono le spese.</small></span></label>
+      <p class="muted hint after">In entrambi i casi gli altri utenti non vedono nulla. Puoi cambiare quando vuoi da Impostazioni.</p>
+      <div class="sheet-foot"><button class="primary" type="submit">Continua</button></div>
+    </form>
+    <div class="sheet-foot"><button type="button" data-act="logout">Esci</button></div>`
+  $app.querySelector('#welcome').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    if (new FormData(e.target).get('mode') === 'vault') return vaultCode(enter)
+    const btn = e.target.querySelector('[type=submit]')
+    btn.disabled = true
+    await enter()
+  })
+}
+
 // modalità riservata attiva, ma su questo dispositivo manca la chiave
 function renderUnlock () {
   if ($sheet.open) $sheet.close()
   state.cats = []; state.inbox = []; state.allTx = null; state.tx.clear()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
     <h2>Modalità riservata</h2>
     <p class="muted">Le tue spese si aprono solo con il codice di recupero. Su questo dispositivo va inserito una volta.</p>
     <form id="unlock">
@@ -440,7 +468,7 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -1403,12 +1431,12 @@ function openVault () {
       <li><strong>Tutto funziona come prima:</strong> Apple Pay, notifiche e ricorrenti. Puoi disattivarla quando vuoi.</li>
     </ul>
     <div class="sheet-foot"><button class="primary" type="submit">Crea il codice</button></div>
-  </form>`, () => vaultCode(s))
+  </form>`, () => { s.close(); vaultCode(refresh) })
 }
 
-function vaultCode (s) {
+// crea la chiave, la fa salvare e attiva la modalità. Poi prosegue con next()
+function vaultCode (next) {
   const key = newKey()
-  s.close()
   openSheet(`<form>
     ${head('Codice di recupero')}
     <p><strong>Salvalo adesso</strong>, per esempio nell’app Password. Serve per aprire le spese su un altro dispositivo o quando esci e rientri.</p>
@@ -1431,7 +1459,7 @@ function vaultCode (s) {
     navigator.storage?.persist?.().catch(() => {})
     $sheet.close()
     toast('Modalità riservata attiva')
-    await refresh()
+    await next()
   })
   copyKey(key)
 }

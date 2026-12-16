@@ -222,3 +222,7 @@ dialog.guide iframe { flex: 1; width: 100%; border: 0; }
 .plain { margin: 0 0 12px; padding-left: 18px; }
 .plain li { margin-top: 8px; }
 .mono.key { font-size: 17px; line-height: 1.7; letter-spacing: .04em; word-break: normal; overflow-wrap: anywhere; }
+.option { display: flex; align-items: flex-start; border: 1px solid var(--line); padding: 14px 12px; margin: 12px 0; font-size: 16px; cursor: pointer; }
+.option input { flex: none; margin-top: 4px; }
+.option span { min-width: 0; }
+.option small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
