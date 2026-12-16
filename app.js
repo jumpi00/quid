@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612162244'
-import { createApi } from './api.js?v=202612162244'
-import { createDemoApi } from './demo.js?v=202612162244'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612162247'
+import { createApi } from './api.js?v=202612162247'
+import { createDemoApi } from './demo.js?v=202612162247'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -185,7 +185,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -244,7 +244,7 @@ async function loginFromMail ({ hash, code }) {
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
   if (!phone && askedFor()) return enter()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
     ${phone && code ? `
     <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
     <div class="mono">${esc(code)}</div>
@@ -262,7 +262,7 @@ async function loginFromMail ({ hash, code }) {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -326,7 +326,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -353,7 +353,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -411,7 +411,7 @@ async function refresh () {
 // primo accesso: la modalità riservata è già selezionata, ma si può scegliere di no
 function renderWelcome () {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
     <h2>Come vuoi salvare le tue spese?</h2>
     <form id="welcome">
       <label class="option"><input type="radio" name="mode" value="vault" checked><span><strong>Modalità riservata</strong> (consigliata)<small>Nel database non c’è scritto di chi sono le spese. Ti diamo un codice di recupero da salvare: se lo perdi insieme a tutti i dispositivi collegati, le spese sono perse.</small></span></label>
@@ -434,7 +434,7 @@ function renderUnlock () {
   if ($sheet.open) $sheet.close()
   state.cats = []; state.inbox = []; state.allTx = null; state.tx.clear()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
     <h2>Modalità riservata</h2>
     <p class="muted">Le tue spese si aprono solo con il codice di recupero. Su questo dispositivo va inserito una volta.</p>
     <form id="unlock">
@@ -468,7 +468,7 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162244" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -694,7 +694,7 @@ const VIEWS = {
 
       <h3>Account</h3>
       <p class="muted">${esc(state.email)}</p>
-      ${api.demo ? '' : '<div class="actions"><button data-act="logout">Esci</button></div>'}
+      <div class="actions">${api.demo ? '' : '<button data-act="logout">Esci</button>'}<button data-act="delete-account">Elimina account</button></div>
       <p class="muted version">Versione ${esc(VERSION)}</p>`
     await renderPushBox()
   },
@@ -1479,6 +1479,48 @@ function showVaultCode () {
   copyKey(key)
 }
 
+// ---------------------------------------------------------------- elimina account
+
+function openDeleteAccount () {
+  const s = openSheet(`<form>
+    ${head('Elimina account')}
+    <p>Vengono eliminati per sempre <strong>tutti i tuoi dati</strong>: spese, entrate, ricorrenti, categorie, budget, carte, collegamenti Apple Pay e l’accesso con la tua email.</p>
+    <p><strong>Non si può annullare</strong> e nessuno può recuperarli. Se vuoi tenerne una copia, esportala prima.</p>
+    <div class="actions"><button type="button" data-export>Esporta tutto in CSV</button></div>
+    <label for="word">Per confermare scrivi ELIMINA</label>
+    <input id="word" name="word" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    <div class="err" hidden></div>
+    <div class="sheet-foot"><button type="button" data-cancel>Annulla</button><button class="primary" type="submit">Elimina tutto</button></div>
+  </form>`, async (fd) => {
+    if (fd.get('word').trim().toUpperCase() !== 'ELIMINA') throw new Error('Scrivi ELIMINA per confermare.')
+    await api.deleteAccount()
+    await forgetDevice()
+    s.close()
+    renderDeleted()
+  })
+  s.querySelector('[data-cancel]').addEventListener('click', () => s.close())
+  s.querySelector('[data-export]').addEventListener('click', () => guard(exportCsv))
+}
+
+// l'account non c'è più: toglie da questo dispositivo accesso, chiave e notifiche. Nessun errore deve fermarlo
+async function forgetDevice () {
+  state.cats = []; state.inbox = []; state.allTx = null; state.tx.clear()
+  setKey('')
+  if (isDemo) return
+  try { await (await (await swReg())?.pushManager?.getSubscription())?.unsubscribe() } catch {}
+  try { await sb.auth.signOut({ scope: 'local' }) } catch {}
+  for (const k of ['quid-auth', OTP_KEY]) localStorage.removeItem(k)
+}
+
+function renderDeleted () {
+  $app.innerHTML = `
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162247" alt="">Quid</h1>
+    <h2>Account eliminato</h2>
+    <p>I tuoi dati non sono più in Quid.</p>
+    <p class="muted">Se avevi collegato Apple Pay, elimina anche il comando rapido e l’automazione nell’app Comandi Rapidi: non registrano più nulla, ma continuerebbero a partire a ogni pagamento.</p>`
+  window.scrollTo(0, 0)
+}
+
 async function exportCsv () {
   const all = await api.all()
   const cell = (v) => {
@@ -1581,6 +1623,7 @@ const ACTIONS = {
     await api.revokeToken(id); toast('Token revocato'); render()
   },
   export: () => exportCsv(),
+  'delete-account': () => openDeleteAccount(),
   'vault-on': () => openVault(),
   'vault-code': () => showVaultCode(),
   'vault-off': async () => {

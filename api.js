@@ -16,6 +16,7 @@ export function createApi (sb, url) {
     vaultStatus: async () => ok(await sb.rpc('vault_status')),
     vaultEnable: async () => ok(await sb.rpc('vault_enable')),
     vaultDisable: async () => ok(await sb.rpc('vault_disable')),
+    deleteAccount: async () => ok(await sb.rpc('delete_account')),
 
     categories: async () =>
       ok(await sb.from('categories').select('*').order('position').order('name')),

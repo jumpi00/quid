@@ -72,6 +72,7 @@ export function createDemoApi (getKey) {
     vaultStatus: async () => !vaultKey ? 'off' : getKey() === vaultKey ? 'ok' : 'locked',
     vaultEnable: async () => { await wait(); vaultKey = getKey() },
     vaultDisable: async () => { await wait(); vaultKey = '' },
+    deleteAccount: async () => wait(),
     categories: async () => { await wait(); return fresh ? [] : clone(cats.sort((a, b) => a.position - b.position)) },
     saveCategory: async (c) => {
       if (c.id) Object.assign(cats.find(x => x.id === c.id), c)
