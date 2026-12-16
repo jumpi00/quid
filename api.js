@@ -5,7 +5,7 @@ const ok = ({ data, error }) => {
   return data
 }
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]))
-const TX_FIELDS = ['kind', 'amount', 'merchant', 'note', 'category_id', 'method_id', 'occurred_on', 'settle_on']
+const TX_FIELDS = ['kind', 'amount', 'merchant', 'note', 'category_id', 'method_id', 'occurred_on']
 const REC_FIELDS = ['name', 'amount', 'category_id', 'frequency', 'start_date', 'next_index', 'mode', 'active']
 
 export function createApi (sb, url) {
@@ -37,7 +37,7 @@ export function createApi (sb, url) {
         .order('occurred_on', { ascending: false }).order('created_at', { ascending: false })),
     inbox: async () =>
       ok(await sb.from('transactions').select('*')
-        .or('status.eq.pending,needs_review.eq.true,to_verify.eq.true,settle_on.not.is.null')
+        .or('status.eq.pending,needs_review.eq.true,to_verify.eq.true')
         .order('occurred_on').order('created_at')),
     // a pagine: Supabase restituisce al massimo 1000 righe per richiesta
     all: async () => {
@@ -60,10 +60,6 @@ export function createApi (sb, url) {
       ok(await sb.from('transactions')
         .update({ ...pick(patch, TX_FIELDS), status: 'confirmed', needs_review: false }).eq('id', id)),
     verifyTx: async (id) => ok(await sb.from('transactions').update({ to_verify: false }).eq('id', id)),
-    // importo vero di una spesa provvisoria
-    settleTx: async (id, amount) =>
-      ok(await sb.from('transactions').update({ amount, settle_on: null, needs_review: false, to_verify: false }).eq('id', id)),
-    snoozeTx: async (id, date) => ok(await sb.from('transactions').update({ settle_on: date }).eq('id', id).not('settle_on', 'is', null)),
     deleteTx: async (id) => ok(await sb.from('transactions').delete().eq('id', id)),
     deleteMany: async (ids) => ok(await sb.from('transactions').delete().in('id', ids)),
     setCategory: async (id, categoryId, remember) =>
@@ -76,8 +72,7 @@ export function createApi (sb, url) {
       ok(await sb.from('merchants').select('*,merchant_aliases(label,pattern)').order('name'))
         .map(({ merchant_aliases: aliases, ...m }) => ({ ...m, aliases })),
     saveMerchant: async (m) => ok(await sb.rpc('save_merchant', {
-      p_id: m.id || null, p_name: m.name, p_aliases: m.aliases, p_category: m.category_id, p_logo: m.logo, p_deferred: m.deferred,
-      p_settle_days: m.settle_days, p_est: m.est_amount, p_cap: m.daily_cap, p_merge: m.merge_daily, p_minutes: m.pass_minutes,
+      p_id: m.id || null, p_name: m.name, p_aliases: m.aliases, p_category: m.category_id, p_logo: m.logo,
       p_apply_past: m.applyPast
     })),
     deleteMerchant: async (id) => ok(await sb.from('merchants').delete().eq('id', id)),

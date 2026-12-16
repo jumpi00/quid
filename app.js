@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612141047'
-import { createApi } from './api.js?v=202612141047'
-import { createDemoApi } from './demo.js?v=202612141047'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612160855'
+import { createApi } from './api.js?v=202612160855'
+import { createDemoApi } from './demo.js?v=202612160855'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -92,10 +92,6 @@ const icon = (m, cls = '') => m?.logo
   : `<i class="ico ${cls}" aria-hidden="true">${m ? esc(m.name.trim()[0].toUpperCase()) : ''}</i>`
 // chiave di raggruppamento: la scheda, oppure il nome così come arriva dalla carta
 const merchantKey = (text) => { const m = merchantOf(text); return m ? 'm:' + m.id : 'n:' + normMerchant(text) }
-// provvisoria: importo da correggere quando la banca addebita quello vero
-const isWaiting = (t) => !!t.settle_on
-const isDue = (t) => !isWaiting(t) || t.settle_on <= todayIso()
-const passes = (t) => t.passes > 1 ? `${t.passes} passaggi` : ''
 
 const SOURCE = { applepay: 'Apple Pay', manual: 'A mano', recurring: 'Ricorrente' }
 
@@ -148,7 +144,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -206,7 +202,7 @@ async function loginFromMail ({ hash, code }) {
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
   if (!phone && askedFor()) return enter()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
     ${phone && code ? `
     <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
     <div class="mono">${esc(code)}</div>
@@ -224,7 +220,7 @@ async function loginFromMail ({ hash, code }) {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -288,7 +284,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -315,7 +311,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -360,10 +356,10 @@ async function refresh () {
 const TABS = [['mese', 'Mese'], ['inbox', 'Conferme'], ['ricorrenti', 'Ricorrenti'], ['impostazioni', 'Impostazioni']]
 
 async function render () {
-  const n = state.inbox.filter(isDue).length
+  const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612141047" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -419,7 +415,7 @@ const VIEWS = {
     const budget = budgetTotal ? { v: budgetTotal, label: 'Budget' } : incomeTotal ? { v: incomeTotal, label: 'Budget (entrate)' } : null
     const days = new Map()
     monthAll.forEach(t => { if (!days.has(t.occurred_on)) days.set(t.occurred_on, []); days.get(t.occurred_on).push(t) })
-    const pending = state.inbox.filter(isDue).length
+    const pending = state.inbox.length
     const label = state.month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     const sel = state.selecting
 
@@ -471,9 +467,8 @@ const VIEWS = {
     state.inbox = await api.inbox()
     state.inbox.forEach(t => state.tx.set(t.id, t))
     const pend = state.inbox.filter(t => t.status === 'pending')
-    const review = state.inbox.filter(t => t.status !== 'pending' && !isWaiting(t) && t.needs_review)
-    const waiting = state.inbox.filter(t => t.status !== 'pending' && isWaiting(t))
-    const verify = state.inbox.filter(t => t.status !== 'pending' && !isWaiting(t) && !t.needs_review && t.to_verify)
+    const review = state.inbox.filter(t => t.status !== 'pending' && t.needs_review)
+    const verify = state.inbox.filter(t => t.status !== 'pending' && !t.needs_review && t.to_verify)
     v.innerHTML = `
       <h3>Spese ricorrenti in scadenza</h3>
       ${pend.map(t => `
@@ -487,22 +482,6 @@ const VIEWS = {
             <button data-act="stop-rec" data-id="${t.recurring_id || ''}" ${t.recurring_id ? '' : 'disabled'}>Elimina ricorrenza</button>
           </div>
         </article>`).join('') || '<p class="empty">Nessuna ricorrente da confermare.</p>'}
-      ${waiting.length || state.merchants.some(m => m.deferred) ? `
-      <h3>In attesa dell’addebito</h3>
-      <p class="muted">Importi provvisori, già contati nel mese. Quando la banca addebita la cifra vera, scrivila qui.</p>
-      ${waiting.map(t => `
-        <form class="card settle" data-id="${t.id}">
-          <div class="row"><strong>${esc(payee(t) || 'Spesa')}</strong><span class="amt">${money(t.amount)}</span></div>
-          <div class="muted">${esc([fmtDay(t.occurred_on), passes(t), methodName(t.method_id) || t.card].filter(Boolean).join(' · '))}</div>
-          <label for="s-${t.id}">Importo addebitato (€)</label>
-          <input id="s-${t.id}" name="amount" inputmode="decimal" autocomplete="off" required value="${esc(amountInput(Number(t.amount) || null))}">
-          ${isDue(t) ? '' : `<p class="muted hint after">Te lo chiedo ${esc(fmtDay(t.settle_on))}. Se l’addebito è già arrivato, puoi scriverlo ora.</p>`}
-          <div class="actions">
-            <button class="primary" type="submit">Salva importo</button>
-            ${isDue(t) ? `<button type="button" data-act="snooze" data-id="${t.id}">Non ancora arrivato</button>` : ''}
-            <button type="button" data-act="edit" data-id="${t.id}">Modifica</button>
-          </div>
-        </form>`).join('') || '<p class="empty">Nessun addebito in attesa.</p>'}` : ''}
       <h3>Da controllare</h3>
       <p class="muted">Pagamenti Apple Pay con la categoria scelta in automatico. Confermando, Quid la ricorda per la prossima volta.</p>
       ${review.map(t => `
@@ -654,7 +633,7 @@ const VIEWS = {
       ${state.admin ? `<div class="actions">${m
         ? `<button data-act="edit-merchant" data-id="${m.id}">Modifica scheda</button>`
         : `<button class="primary" data-act="new-merchant">Crea la scheda</button>${state.merchants.length ? '<button data-act="join-merchant">Unisci a una scheda</button>' : ''}`}</div>` : ''}
-      ${m ? `<p class="compare">${[ownCat(m) ? 'Categoria scelta da te: ' + esc(catName(ownCat(m))) : m.category ? 'Categoria: ' + esc(commonCat(m)?.name || m.category) : '', m.deferred ? 'Importo provvisorio' : ''].filter(Boolean).join(' · ')}</p>
+      ${m ? `<p class="compare">${[ownCat(m) ? 'Categoria scelta da te: ' + esc(catName(ownCat(m))) : m.category ? 'Categoria: ' + esc(commonCat(m)?.name || m.category) : ''].filter(Boolean).join(' · ')}</p>
         <p class="compare">Riconosce: ${m.aliases.map(a => esc(a.label)).join(', ')}</p>` : ''}
       ${names.size > 1 ? `<p class="compare">Sulla carta: ${[...names].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n, c]) => `${esc(n)} (${c})`).join(', ')}</p>` : ''}
       ${[...days].map(([d, l]) => `<div class="day">${esc(fmtDay(d))}${d.slice(0, 4) !== String(y) ? ' ' + d.slice(0, 4) : ''}</div>${l.map(t => txRow(t)).join('')}`).join('') || '<p class="empty">Nessuna spesa con questi filtri.</p>'}`
@@ -689,7 +668,7 @@ function txRow (t, selecting = false, withDate = false) {
   const title = m?.name || t.merchant || (inc ? 'Entrata' : catName(t.category_id))
   const sub = inc
     ? [withDate ? fmtShort(t.occurred_on) : '', 'Entrata'].filter(Boolean).join(' · ')
-    : [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', methodName(t.method_id) || t.card || SOURCE[t.source], passes(t), isWaiting(t) ? 'provvisorio' : '', t.needs_review ? 'da controllare' : '', t.to_verify ? 'da verificare' : ''].filter(Boolean).join(' · ')
+    : [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', methodName(t.method_id) || t.card || SOURCE[t.source], t.needs_review ? 'da controllare' : '', t.to_verify ? 'da verificare' : ''].filter(Boolean).join(' · ')
   const inner = `<span class="grow">${esc(title)}<small>${esc(sub)}</small></span><span class="amt">${inc ? '+' : ''}${money(t.amount)}</span>`
   if (selecting) {
     return `<label class="tx sel"><input type="checkbox" data-sel="${t.id}" ${state.selected.has(t.id) ? 'checked' : ''}>${inner}</label>`
@@ -793,7 +772,7 @@ function openTx (t, mode) {
       <label><input type="radio" name="kind" value="expense" ${kind === 'expense' ? 'checked' : ''}><span>Spesa</span></label>
       <label><input type="radio" name="kind" value="income" ${kind === 'income' ? 'checked' : ''}><span>Entrata</span></label>
     </div>` : ''}
-    <label for="amount">Importo (€)${t && isWaiting(t) ? ' · provvisorio' : ''}</label>
+    <label for="amount">Importo (€)</label>
     <input id="amount" name="amount" class="big" inputmode="decimal" autocomplete="off" required value="${esc(amountInput(t?.amount))}" ${mode === 'new' ? 'autofocus' : ''}>
     <div class="only-expense"><label>Categoria</label>${catChips(t?.category_id)}</div>
     <label for="merchant">Descrizione</label>
@@ -805,7 +784,6 @@ function openTx (t, mode) {
     <textarea id="note" name="note" maxlength="500">${esc(t?.note)}</textarea>
     ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input type="checkbox" name="remember" ${t.needs_review ? 'checked' : ''}>Se cambi categoria, usala sempre per “${esc(payee(t))}”</label>` : ''}
     ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input type="checkbox" name="watch" ${watched ? 'checked' : ''}>Controlla sempre le spese di “${esc(watched ? watched.map(w => w.label).join(', ') : t.merchant)}”</label>` : ''}
-    ${mode === 'edit' && isWaiting(t) ? '<label class="check only-expense"><input type="checkbox" name="final" checked>È l’importo definitivo addebitato dalla banca</label>' : ''}
     ${mode === 'edit' && t.to_verify ? '<label class="check only-expense"><input type="checkbox" name="verified" checked>Segna come verificata</label>' : ''}
     ${mode === 'edit' && kind === 'expense' && normMerchant(t.merchant) ? `<div class="actions only-expense"><button type="button" data-merchant>Apri ${merchantOf(t.merchant) ? 'la scheda di ' : ''}“${esc(payee(t))}”</button></div>` : ''}
     <div class="err" hidden></div>
@@ -825,7 +803,6 @@ function openTx (t, mode) {
       occurred_on: fd.get('date'),
       note: fd.get('note').trim()
     }
-    if (t && isWaiting(t) && (!isExp || fd.get('final') === 'on')) row.settle_on = null
     if (!isExp && !row.merchant) throw new Error('Scrivi una descrizione (es. Stipendio)')
     if (mode === 'new') await api.saveTx(row)
     else if (mode === 'confirm') await api.confirmTx(t.id, row)
@@ -1034,10 +1011,9 @@ async function openMerchant (m, seed = '') {
   let aliases = m ? m.aliases.map(a => a.label) : seed ? [seed] : []
   let logo = m?.logo || null
   const fixed = commonCat(m)?.id
-  const num = (id, label, value, hint, mode = 'decimal') => `<div><label for="${id}">${label}</label><input id="${id}" name="${id}" inputmode="${mode}" autocomplete="off" value="${esc(amountInput(value))}" placeholder="${hint}"></div>`
   const s = openSheet(`<form>
     ${head(m ? 'Scheda esercente' : 'Nuova scheda esercente')}
-    <p class="muted">Nome, nomi sulla carta, logo e importo provvisorio valgono per tutti gli utenti di Quid, e tutti possono vederli.</p>
+    <p class="muted">Nome, nomi sulla carta, categoria e logo valgono per tutti gli utenti di Quid, e tutti possono vederli.</p>
     <details class="tips">
       <summary>Come compilarla bene</summary>
       <ul>
@@ -1046,7 +1022,6 @@ async function openMerchant (m, seed = '') {
         <li><strong>Parole generiche:</strong> evita “Bar”, “Market” o “Milano” da sole, prenderebbero anche altri esercenti. Controlla la riga “Riconosce…” prima di salvare.</li>
         <li><strong>Categoria:</strong> quella giusta quasi sempre. Se l’esercente vende di tutto, lascia “Nessuna”.</li>
         <li><strong>Logo:</strong> immagine quadrata, almeno 96 × 96 pixel, PNG o JPG. Meglio il simbolo che il logo con la scritta: negli elenchi è molto piccolo.</li>
-        <li><strong>Importo provvisorio:</strong> solo se la banca addebita la cifra vera giorni dopo.</li>
         <li><strong>Privacy:</strong> niente nomi di persone, la scheda la vedono tutti.</li>
       </ul>
     </details>
@@ -1072,22 +1047,6 @@ async function openMerchant (m, seed = '') {
     <input id="logo-file" type="file" accept="image/*" hidden>
     <p class="muted hint after">Quadrata, almeno 96 × 96 pixel. Quid la riduce da sola; se non è quadrata o ha lo sfondo trasparente, aggiunge il bianco.</p>
 
-    <label class="check"><input type="checkbox" name="deferred" ${m?.deferred ? 'checked' : ''}>Importo provvisorio (come ATM)</label>
-    <p class="muted hint">Per chi fa solo una pre-autorizzazione e addebita la cifra vera giorni dopo: trasporti, benzina, hotel. Quid conta un importo provvisorio e poi ti chiede quello giusto.</p>
-    <fieldset id="deferred" hidden>
-      <p class="muted hint" id="preset" hidden>Valori suggeriti per ATM Milano: controllali con le tariffe attuali.</p>
-      <div class="two">
-        ${num('days', 'Chiedimelo dopo (giorni)', m?.settle_days ?? 2, '2', 'numeric')}
-        ${num('est', 'Stima a passaggio (€)', m?.est_amount, 'quella della carta')}
-      </div>
-      <label class="check"><input type="checkbox" name="merge" ${m?.merge_daily ? 'checked' : ''}>Unisci i passaggi dello stesso giorno</label>
-      <div class="two" id="merge-opts">
-        ${num('cap', 'Massimo al giorno (€)', m?.daily_cap, 'nessuno')}
-        ${num('minutes', 'Biglietto valido (minuti)', m?.pass_minutes, 'ogni passaggio conta', 'numeric')}
-      </div>
-      <p class="muted hint after" id="minutes-hint">Entro questi minuti un altro passaggio, come l’uscita dalla metro, non viene contato.</p>
-    </fieldset>
-
     <div class="err" hidden></div>
     <div class="sheet-foot">
       ${m ? '<button type="button" data-del>Elimina scheda</button>' : ''}
@@ -1097,14 +1056,9 @@ async function openMerchant (m, seed = '') {
     if ($('#alias').value.trim()) addName($('#alias').value)
     const name = fd.get('name').trim()
     if (!aliases.length) addName(name)
-    const deferred = fd.get('deferred') === 'on'
-    const amount = (k, label) => { const raw = (fd.get(k) || '').trim(); if (!raw) return null; const n = parseAmount(raw); if (!(n > 0 && n < 100000)) throw new Error(label + ': importo non valido'); return n }
-    const int = (k, label, max, empty) => { const raw = (fd.get(k) || '').trim(); if (!raw) return empty; const n = Number(raw); if (!Number.isInteger(n) || n < (k === 'days' ? 0 : 1) || n > max) throw new Error(label + ': numero non valido'); return n }
     const id = await api.saveMerchant({
-      id: m?.id, name, aliases, logo, deferred,
+      id: m?.id, name, aliases, logo,
       category_id: fd.get('category') || null,
-      settle_days: int('days', 'Giorni', 30, 2), est_amount: amount('est', 'Stima'), daily_cap: amount('cap', 'Massimo al giorno'),
-      merge_daily: fd.get('merge') === 'on', pass_minutes: int('minutes', 'Minuti', 1440, null),
       applyPast: fd.get('past') === 'on'
     })
     s.close()
@@ -1134,11 +1088,6 @@ async function openMerchant (m, seed = '') {
     drawNames()
   }
   const drawLogo = () => { $('#logo').innerHTML = icon({ name: $('#name').value.trim() || '?', logo }, 'lg'); $('#logo-del').hidden = !logo }
-  const drawDeferred = () => {
-    const on = $('[name="deferred"]').checked
-    $('#deferred').hidden = !on
-    $('#merge-opts').hidden = $('#minutes-hint').hidden = !$('[name="merge"]').checked
-  }
   $('#alias-add').addEventListener('click', () => addName($('#alias').value))
   $('#alias').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addName(e.target.value) } })
   $('#alias').addEventListener('input', drawNames)
@@ -1150,14 +1099,6 @@ async function openMerchant (m, seed = '') {
   $('#logo-pick').addEventListener('click', () => $('#logo-file').click())
   $('#logo-file').addEventListener('change', (e) => guard(async () => { if (e.target.files[0]) { logo = await readLogo(e.target.files[0]); drawLogo() } }))
   $('#logo-del').addEventListener('click', () => { logo = null; $('#logo-file').value = ''; drawLogo() })
-  $('[name="merge"]').addEventListener('change', drawDeferred)
-  $('[name="deferred"]').addEventListener('change', (e) => {
-    const atm = [...aliases, $('#name').value].some(a => hasWords(normMerchant(a), 'atm'))
-    if (e.target.checked && atm && !$('#est').value && !$('#cap').value) {
-      $('#est').value = '2,20'; $('#cap').value = '7,60'; $('#minutes').value = '90'; $('[name="merge"]').checked = true; $('#preset').hidden = false
-    }
-    drawDeferred()
-  })
   $('[data-del]')?.addEventListener('click', () => guard(async () => {
     if (!confirm(`Eliminare la scheda “${m.name}” per tutti gli utenti? Le spese restano, con i nomi originali della carta.`)) return
     await api.deleteMerchant(m.id)
@@ -1166,7 +1107,7 @@ async function openMerchant (m, seed = '') {
     state.view = 'esercenti'
     refresh()
   }))
-  drawNames(); drawLogo(); drawDeferred()
+  drawNames(); drawLogo()
 }
 
 // aggiunge il nome che si sta guardando a una scheda esistente
@@ -1306,7 +1247,7 @@ async function exportCsv () {
   const rows = [['data', 'tipo', 'importo', 'descrizione', 'categoria', 'metodo', 'fonte', 'stato', 'carta', 'nota', 'esercente']]
     .concat(all.map(t => [t.occurred_on, t.kind === 'income' ? 'entrata' : 'spesa', String(t.amount).replace('.', ','), t.merchant,
       t.kind === 'income' ? '' : catName(t.category_id), methodName(t.method_id),
-      SOURCE[t.source], t.status === 'pending' ? 'da confermare' : isWaiting(t) ? 'provvisoria' : 'confermata', t.card, t.note, t.kind === 'income' ? '' : payee(t)]))
+      SOURCE[t.source], t.status === 'pending' ? 'da confermare' : 'confermata', t.card, t.note, t.kind === 'income' ? '' : payee(t)]))
   const blob = new Blob(['﻿' + rows.map(r => r.map(cell).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
@@ -1368,10 +1309,6 @@ const ACTIONS = {
     toast('Confermata')
     refresh()
   },
-  snooze: async (id) => {
-    const d = new Date(); d.setDate(d.getDate() + 1)
-    await api.snoozeTx(id, iso(d)); toast('Te lo richiedo domani'); refresh()
-  },
   merchants: () => { state.view = 'esercenti'; render(); window.scrollTo(0, 0) },
   merchant: (key) => showMerchant(key),
   'merchant-back': () => { state.view = state.back; render(); window.scrollTo(0, 0) },
@@ -1411,17 +1348,6 @@ $app.addEventListener('click', (e) => {
   guard(() => ACTIONS[btn.dataset.act](btn.dataset.id, btn))
 })
 
-// importo vero di una spesa provvisoria
-$app.addEventListener('submit', (e) => {
-  if (!e.target.matches('form.settle')) return
-  e.preventDefault()
-  guard(async () => {
-    await api.settleTx(e.target.dataset.id, readAmount(new FormData(e.target)))
-    toast('Importo salvato')
-    refresh()
-  })
-})
-
 $app.addEventListener('input', (e) => {
   if (e.target.id === 'mq') {
     const q = fold(e.target.value.trim())
@@ -1448,7 +1374,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return
   checkUpdate()
   // non ricaricare mentre si sta scrivendo un importo in Conferme
-  if (api && state.cats.length && !$sheet.open && !document.activeElement?.matches('.settle input')) refresh().then(openTarget)
+  if (api && state.cats.length && !$sheet.open) refresh().then(openTarget)
 })
 checkUpdate()
 

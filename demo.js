@@ -15,8 +15,8 @@ export function createDemoApi () {
   const rules = []
   const watch = [{ id: uid(), label: 'Amazon', pattern: 'amazon' }]
   const merchants = [
-    { id: uid(), name: 'ATM Milano', category: 'Trasporti', logo: null, deferred: true, settle_days: 2, est_amount: 2.2, daily_cap: 7.6, merge_daily: true, pass_minutes: 90, aliases: [{ label: 'ATM', pattern: 'atm' }] },
-    { id: uid(), name: 'Esselunga', category: 'Spesa', logo: null, deferred: false, settle_days: 2, est_amount: null, daily_cap: null, merge_daily: false, pass_minutes: null, aliases: [{ label: 'Esselunga', pattern: 'esselunga' }] }
+    { id: uid(), name: 'ATM Milano', category: 'Trasporti', logo: null, aliases: [{ label: 'ATM', pattern: 'atm' }] },
+    { id: uid(), name: 'Esselunga', category: 'Spesa', logo: null, aliases: [{ label: 'Esselunga', pattern: 'esselunga' }] }
   ]
   let prefs = []
   const merchantOf = (text) => merchants.flatMap(m => m.aliases.map(a => ({ m, p: a.pattern })))
@@ -31,14 +31,14 @@ export function createDemoApi () {
   ]
   const t = (days, amount, merchant, c, extra = {}) => ({
     id: uid(), kind: 'expense', method_id: null, amount, merchant, note: '', category_id: c ? cat(c) : null, card: 'Revolut Visa',
-    source: 'applepay', status: 'confirmed', needs_review: false, to_verify: false, recurring_id: null, settle_on: null, passes: 1,
+    source: 'applepay', status: 'confirmed', needs_review: false, to_verify: false, recurring_id: null,
     occurred_on: daysAgo(days), created_at: new Date(Date.now() - days * 864e5).toISOString(), ...extra
   })
   const tx = [
     t(0, 23.4, 'Esselunga', 'Spesa'),
     t(0, 1.3, 'Bar Centrale', 'Ristoranti e bar', { needs_review: true }),
-    t(2, 6.6, 'ATM - Azienda Trasporti Milanesi', 'Trasporti', { settle_on: daysAgo(0), passes: 3 }),
-    t(0, 2.2, 'ATM - Azienda Trasporti Milanesi', 'Trasporti', { settle_on: daysAgo(-2) }),
+    t(2, 6.6, 'ATM - Azienda Trasporti Milanesi', 'Trasporti'),
+    t(0, 2.2, 'ATM - Azienda Trasporti Milanesi', 'Trasporti'),
     t(2, 64.1, 'Esselunga', 'Spesa'),
     t(2, 34.99, 'AMZN Amazon EU', 'Shopping', { to_verify: true }),
     t(3, 38, 'Pizzeria Da Mario', 'Ristoranti e bar'),
@@ -70,7 +70,7 @@ export function createDemoApi () {
     },
     month: async (from, to) => clone(tx.filter(x => x.status === 'confirmed' && x.occurred_on >= from && x.occurred_on <= to)
       .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at))),
-    inbox: async () => clone(tx.filter(x => x.status === 'pending' || x.needs_review || x.to_verify || x.settle_on)
+    inbox: async () => clone(tx.filter(x => x.status === 'pending' || x.needs_review || x.to_verify)
       .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))),
     all: async () => clone(tx),
     getTx: async (id) => clone(tx.find(x => x.id === id) || null),
@@ -89,8 +89,6 @@ export function createDemoApi () {
       tx.forEach(x => { if (x.method_id === id) x.method_id = null })
     },
     verifyTx: async (id) => { tx.find(y => y.id === id).to_verify = false },
-    settleTx: async (id, amount) => Object.assign(tx.find(y => y.id === id), { amount, settle_on: null, needs_review: false, to_verify: false }),
-    snoozeTx: async (id, date) => { tx.find(y => y.id === id).settle_on = date },
     // ?demo&utente = come la vede chi non è admin
     isAdmin: async () => !new URLSearchParams(location.search).has('utente'),
     merchantPrefs: async () => clone(prefs),
