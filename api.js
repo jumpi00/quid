@@ -12,6 +12,11 @@ export function createApi (sb, url) {
   return {
     start: async () => ok(await sb.rpc('app_start')),
 
+    // modalità riservata: 'off', 'ok' oppure 'locked' (attiva, ma su questo dispositivo manca la chiave giusta)
+    vaultStatus: async () => ok(await sb.rpc('vault_status')),
+    vaultEnable: async () => ok(await sb.rpc('vault_enable')),
+    vaultDisable: async () => ok(await sb.rpc('vault_disable')),
+
     categories: async () =>
       ok(await sb.from('categories').select('*').order('position').order('name')),
     saveCategory: async (c) => {

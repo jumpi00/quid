@@ -217,3 +217,8 @@ dialog.guide { width: min(600px, 100%); height: 100dvh; max-height: 100dvh; marg
 dialog.guide[open] { display: flex; flex-direction: column; }
 dialog.guide .sheet-head { padding: 0 16px 8px; margin: 0; border-bottom: 1px solid var(--line); }
 dialog.guide iframe { flex: 1; width: 100%; border: 0; }
+
+/* modalità riservata */
+.plain { margin: 0 0 12px; padding-left: 18px; }
+.plain li { margin-top: 8px; }
+.mono.key { font-size: 17px; line-height: 1.7; letter-spacing: .04em; word-break: normal; overflow-wrap: anywhere; }

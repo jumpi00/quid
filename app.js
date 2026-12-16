@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612161540'
-import { createApi } from './api.js?v=202612161540'
-import { createDemoApi } from './demo.js?v=202612161540'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612162239'
+import { createApi } from './api.js?v=202612162239'
+import { createDemoApi } from './demo.js?v=202612162239'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -29,9 +29,31 @@ async function checkUpdate () {
   } catch {}
 }
 
+// ---------------------------------------------------------------- chiave della modalità riservata
+// 160 bit casuali scritti in 32 caratteri: la chiave è anche il codice di recupero. Resta su questo dispositivo.
+// Va solo al database, insieme alle richieste dei dati: mai al servizio di accesso e mai ad altri siti.
+
+const KEY_STORE = 'quid-chiave'
+let demoKey = ''
+const getKey = () => { if (isDemo) return demoKey; try { return localStorage.getItem(KEY_STORE) || '' } catch { return '' } }
+const setKey = (k) => { if (isDemo) demoKey = k; else if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE) }
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => B32[b & 31]).join('')
+const showKey = (k) => k.match(/.{4}/g).join(' ')
+// accetta spazi, trattini e minuscole. 0, 1 e 8 non esistono nel codice: sono O, I e B lette male
+const readKey = (t) => String(t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/0/g, 'O').replace(/1/g, 'I').replace(/8/g, 'B')
+const validKey = (k) => /^[A-Z2-7]{32}$/.test(k)
+const keyFetch = (url, options = {}) => {
+  const key = getKey()
+  if (!key || !String(url).startsWith(SUPABASE_URL + '/rest/')) return fetch(url, options)
+  const headers = new Headers(options.headers)
+  headers.set('x-quid-key', key)
+  return fetch(url, { ...options, headers })
+}
+
 let sb = null
 let api = null
-const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], currency: 'EUR', merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
+const state = { vault: 'off', view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], currency: 'EUR', merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
@@ -158,17 +180,18 @@ async function guard (fn) {
 
 async function boot () {
   if (isDemo) {
-    api = createDemoApi()
+    api = createDemoApi(getKey)
     state.email = 'demo'
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161540" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'quid-auth' }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'quid-auth' },
+    global: { fetch: keyFetch }
   })
   api = createApi(sb, SUPABASE_URL)
   await authGate()
@@ -221,7 +244,7 @@ async function loginFromMail ({ hash, code }) {
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
   if (!phone && askedFor()) return enter()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161540" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
     ${phone && code ? `
     <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
     <div class="mono">${esc(code)}</div>
@@ -239,7 +262,7 @@ async function loginFromMail ({ hash, code }) {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161540" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -303,7 +326,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161540" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -330,7 +353,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161540" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -350,6 +373,7 @@ async function renderMfaVerify () {
 // ---------------------------------------------------------------- app
 
 async function main () {
+  if (await guard(() => api.vaultStatus()) === 'locked') return renderUnlock()
   await guard(() => api.start())
   await refresh()
   initPush()
@@ -359,6 +383,8 @@ async function main () {
 async function refresh () {
   state.allTx = null   // la ricerca ricarica i dati aggiornati
   await guard(async () => {
+    state.vault = await api.vaultStatus()
+    if (state.vault === 'locked') return
     const [cats, inbox, methods, watch, merchants, prefs, admin, currency] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin(), api.currency()])
     state.cats = cats
     state.methods = methods
@@ -370,7 +396,42 @@ async function refresh () {
     state.inbox = inbox
     inbox.forEach(t => state.tx.set(t.id, t))
   })
+  // attivata da un altro dispositivo mentre Quid era aperto qui
+  if (state.vault === 'locked') return renderUnlock()
   await render()
+}
+
+// modalità riservata attiva, ma su questo dispositivo manca la chiave
+function renderUnlock () {
+  if ($sheet.open) $sheet.close()
+  state.cats = []; state.inbox = []; state.allTx = null; state.tx.clear()
+  $app.innerHTML = `
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
+    <h2>Modalità riservata</h2>
+    <p class="muted">Le tue spese si aprono solo con il codice di recupero. Su questo dispositivo va inserito una volta.</p>
+    <form id="unlock">
+      <label for="key">Codice di recupero</label>
+      <textarea id="key" name="key" rows="2" autocomplete="off" autocapitalize="characters" spellcheck="false" required></textarea>
+      <div class="err" hidden></div>
+      <div class="sheet-foot"><button class="primary" type="submit">Apri le mie spese</button></div>
+    </form>
+    <p class="muted hint after">Non lo trovi? Su un dispositivo già collegato è in Impostazioni → Modalità riservata. Senza il codice le spese non si possono aprire, nemmeno dall’admin.</p>
+    <div class="sheet-foot"><button type="button" data-act="logout">Esci</button></div>`
+  const err = $app.querySelector('.err')
+  $app.querySelector('#unlock').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const btn = e.submitter || e.target.querySelector('[type=submit]')
+    const key = readKey(new FormData(e.target).get('key'))
+    const fail = (m) => { err.textContent = m; err.hidden = false }
+    if (!validKey(key)) return fail(`Il codice ha 32 caratteri: qui ce ne sono ${key.length}.`)
+    const before = getKey()
+    btn.disabled = true
+    try {
+      setKey(key)
+      if (await api.vaultStatus() === 'locked') { setKey(before); return fail('Codice non corretto.') }
+      await main()
+    } catch (x) { setKey(before); fail(x.message) } finally { btn.disabled = false }
+  })
 }
 
 const TABS = [['mese', 'Mese'], ['inbox', 'Conferme'], ['ricorrenti', 'Ricorrenti'], ['impostazioni', 'Impostazioni']]
@@ -379,7 +440,7 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612161540" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612162239" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -597,6 +658,11 @@ const VIEWS = {
 
       <h3>Dati</h3>
       <div class="actions"><button data-act="export">Esporta tutto in CSV</button></div>
+
+      <h3>Modalità riservata</h3>
+      ${state.vault === 'ok'
+        ? '<p class="muted">Attiva. Le spese sono in un archivio separato dal tuo account. Per aprirle su un altro dispositivo serve il codice di recupero.</p><div class="actions"><button data-act="vault-code">Mostra il codice</button><button data-act="vault-off">Disattiva</button></div>'
+        : '<p class="muted">Separa le spese dal tuo account: nel database non c’è più scritto di chi sono. Le apri solo tu, con un codice di recupero.</p><div class="actions"><button data-act="vault-on">Scopri e attiva</button></div>'}
 
       <h3>Account</h3>
       <p class="muted">${esc(state.email)}</p>
@@ -818,6 +884,7 @@ function openTx (t, mode) {
     <div class="date-wrap"><input id="date" name="date" type="date" required value="${esc(t?.occurred_on || todayIso())}">${CAL_ICON}</div>
     <label for="note">Nota</label>
     <textarea id="note" name="note" maxlength="500">${esc(t?.note)}</textarea>
+    ${state.vault === 'ok' ? '<p class="muted hint after">Modalità riservata: evita nomi e altri dati che ti identificano.</p>' : ''}
     ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input type="checkbox" name="remember" ${t.needs_review ? 'checked' : ''}>Se cambi categoria, usala sempre per “${esc(payee(t))}”</label>` : ''}
     ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input type="checkbox" name="watch" ${watched ? 'checked' : ''}>Controlla sempre le spese di “${esc(watched ? watched.map(w => w.label).join(', ') : t.merchant)}”</label>` : ''}
     ${mode === 'edit' && t.to_verify ? '<label class="check only-expense"><input type="checkbox" name="verified" checked>Segna come verificata</label>' : ''}
@@ -1323,6 +1390,67 @@ function openNewToken () {
   })
 }
 
+// ---------------------------------------------------------------- modalità riservata
+
+function openVault () {
+  const s = openSheet(`<form>
+    ${head('Modalità riservata')}
+    <p>Oggi ogni spesa porta con sé il codice del tuo account. Con questa modalità passa in un archivio con un codice casuale, che si apre solo con la tua chiave.</p>
+    <ul class="plain">
+      <li><strong>Chi guarda il database</strong> vede le spese, ma non di chi sono.</li>
+      <li><strong>Non è anonimato completo.</strong> Se gli utenti sono pochi si può intuire, e una nota con un nome ti identifica.</li>
+      <li><strong>Se perdi il codice di recupero</strong> e tutti i dispositivi collegati, le spese sono perse. Nessuno può recuperarle.</li>
+      <li><strong>Tutto funziona come prima:</strong> Apple Pay, notifiche e ricorrenti. Puoi disattivarla quando vuoi.</li>
+    </ul>
+    <div class="sheet-foot"><button class="primary" type="submit">Crea il codice</button></div>
+  </form>`, () => vaultCode(s))
+}
+
+function vaultCode (s) {
+  const key = newKey()
+  s.close()
+  openSheet(`<form>
+    ${head('Codice di recupero')}
+    <p><strong>Salvalo adesso</strong>, per esempio nell’app Password. Serve per aprire le spese su un altro dispositivo o quando esci e rientri.</p>
+    <div class="mono key">${showKey(key)}</div>
+    <div class="actions"><button type="button" data-copy>Copia</button></div>
+    <label for="check">Per conferma, scrivi gli ultimi 4 caratteri</label>
+    <input id="check" name="check" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    <div class="err" hidden></div>
+    <div class="sheet-foot"><button class="primary" type="submit">L’ho salvato, attiva</button></div>
+  </form>`, async (fd) => {
+    if (readKey(fd.get('check')) !== key.slice(-4)) throw new Error('Non corrispondono: controlla il codice che hai salvato.')
+    const before = getKey()
+    setKey(key)   // prima di chiamare il server: se la risposta si perde, la chiave è già al sicuro qui
+    try { await api.vaultEnable() } catch (e) {
+      // attivata o no? Solo se il server dice di no si torna indietro
+      const now = await api.vaultStatus().catch(() => '')
+      if (now === 'off') setKey(before)
+      if (now !== 'ok') throw e
+    }
+    navigator.storage?.persist?.().catch(() => {})
+    $sheet.close()
+    toast('Modalità riservata attiva')
+    await refresh()
+  })
+  copyKey(key)
+}
+
+const copyKey = (key) => $sheet.querySelector('[data-copy]').addEventListener('click', (e) => guard(async () => {
+  const b = e.currentTarget
+  await navigator.clipboard.writeText(showKey(key))
+  b.textContent = 'Copiato'
+}))
+
+function showVaultCode () {
+  const key = getKey()
+  openSheet(`${head('Codice di recupero')}
+    <p>Chi ha questo codice e il tuo account può aprire le tue spese. Non mandarlo a nessuno.</p>
+    <div class="mono key">${showKey(key)}</div>
+    <div class="actions"><button type="button" data-copy>Copia</button></div>`)
+  copyKey(key)
+}
+
 async function exportCsv () {
   const all = await api.all()
   const cell = (v) => {
@@ -1425,7 +1553,23 @@ const ACTIONS = {
     await api.revokeToken(id); toast('Token revocato'); render()
   },
   export: () => exportCsv(),
-  logout: async () => { await disablePush(true); await sb?.auth.signOut(); location.reload() }
+  'vault-on': () => openVault(),
+  'vault-code': () => showVaultCode(),
+  'vault-off': async () => {
+    if (!confirm('Disattivare la modalità riservata? Le spese tornano collegate al tuo account e il codice di recupero non servirà più.')) return
+    await api.vaultDisable()
+    setKey('')
+    toast('Modalità riservata disattivata')
+    await refresh()
+  },
+  logout: async () => {
+    const vault = state.vault === 'ok'
+    if (vault && !confirm('Per rientrare ti servirà il codice di recupero. Se non l’hai salvato, tocca Annulla e copialo da Impostazioni → Modalità riservata. Uscire adesso?')) return
+    await disablePush(true)
+    await sb?.auth.signOut()
+    if (vault) setKey('')
+    location.reload()
+  }
 }
 
 $sheet.addEventListener('click', (e) => { if (e.target.closest('[data-act="guide"]')) openGuide() })

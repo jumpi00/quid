@@ -6,7 +6,7 @@ const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); retur
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
-export function createDemoApi () {
+export function createDemoApi (getKey) {
   const names = ['Spesa', 'Ristoranti e bar', 'Trasporti', 'Casa', 'Bollette', 'Abbonamenti',
     'Salute', 'Shopping', 'Svago', 'Viaggi', 'Regali', 'Altro']
   const budgets = { Spesa: 400, 'Ristoranti e bar': 150, Trasporti: 80, Abbonamenti: 40, Svago: 60 }
@@ -59,12 +59,17 @@ export function createDemoApi () {
     t(1, 650, 'Affitto', 'Casa', { source: 'recurring', status: 'pending', recurring_id: rec[0].id })
   ]
   const tokens = []
+  // ?demo&bloccato = modalità riservata su un dispositivo nuovo (codice: 32 volte A)
+  let vaultKey = new URLSearchParams(location.search).has('bloccato') ? 'A'.repeat(32) : ''
   const clone = (x) => JSON.parse(JSON.stringify(x))
   const wait = () => new Promise(r => setTimeout(r, 60))
 
   return {
     demo: true,
     start: async () => 0,
+    vaultStatus: async () => !vaultKey ? 'off' : getKey() === vaultKey ? 'ok' : 'locked',
+    vaultEnable: async () => { await wait(); vaultKey = getKey() },
+    vaultDisable: async () => { await wait(); vaultKey = '' },
     categories: async () => { await wait(); return clone(cats.sort((a, b) => a.position - b.position)) },
     saveCategory: async (c) => {
       if (c.id) Object.assign(cats.find(x => x.id === c.id), c)
