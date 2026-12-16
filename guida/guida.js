@@ -1,6 +1,7 @@
 // Guida pubblica: nessun dato personale. Il token non passa mai da qui, si copia solo dall'app.
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612161057'
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612161342'
 
+const HELP = 'hello@giampaolozirone.com'
 const RPC = SUPABASE_URL + '/rest/v1/rpc/'
 const embedded = window.self !== window.top          // aperta dentro Quid
 const q = new URLSearchParams(location.search)
@@ -18,6 +19,8 @@ const phone = (body, caption) => `<figure><div class="phone">${body}</div><figca
 const row = (a, b = '', cls = '') => `<div class="${cls}"><span>${a}</span><span>${b}</span></div>`
 const sw = (on) => `<span class="sw${on ? ' on' : ''}" role="img" aria-label="${on ? L('attivo', 'on') : L('disattivo', 'off')}"></span>`
 const v = (t) => `<span class="var">${t}</span>`
+const icon = (name) => `<span class="ic ${name}" aria-hidden="true"></span>`
+const editor = (body, caption) => `<figure><div class="phone"><div class="title">${icon('back')}<b>Quid</b><i></i></div>${body}<div class="drawer"><span>${L('Cerca', 'Search')}</span><span class="info">i</span></div></div><figcaption>${caption}</figcaption></figure>`
 const svg = (d) => `<svg viewBox="0 0 40 40" fill="none" stroke="#000" stroke-width="1.5" aria-hidden="true">${d}</svg>`
 
 const flow = () => `<figure><div class="flow">
@@ -32,12 +35,12 @@ function automation () {
       <li>${L('Apri l’app <b>Comandi Rapidi</b> e crea un <b>nuovo comando rapido</b>. Chiamalo “Quid”.', 'Open the <b>Shortcuts</b> app and create a <b>new shortcut</b>. Call it “Quid”.')}</li>
       <li>${L('Nella schermata di modifica tocca <b>Automazione</b> e scegli <b>Wallet</b> (può chiamarsi anche <b>Transazione</b>).', 'In the editor tap <b>Automation</b> and choose <b>Wallet</b> (it may also be called <b>Transaction</b>).')}</li>
       <li>${L('Lascia <b>Qualsiasi carta</b>, <b>Qualsiasi categoria</b> e <b>Qualsiasi esercente</b>.', 'Leave <b>Any Card</b>, <b>Any Category</b> and <b>Any Merchant</b>.')}</li>
-      <li>${L('Apri le opzioni con la freccia e imposta gli interruttori come nel disegno.', 'Open the options with the arrow and set the switches as in the drawing.')}</li>
+      <li>${L('Tocca la freccia accanto alla frase per aprire le opzioni e imposta gli interruttori come nel disegno.', 'Tap the arrow next to the sentence to open the options and set the switches as in the drawing.')}</li>
     </ol>
-    ${phone(`<div class="bar"><span>Quid</span><span class="here">${L('Automazione', 'Automation')}</span></div>
-      <div class="rows">${row(`${L('Quando', 'When')} ${v(L('Qualsiasi carta', 'Any Card'))} ${L('viene avvicinata', 'is tapped')}`)}
-      ${row(L('Automazione', 'Automation'), sw(true), 'here')}${row(L('Avvisa', 'Notify'), sw(false))}${row(L('Conferma prima di eseguire', 'Confirm Before Run'), sw(false))}</div>`,
-      L('Automazione attiva, gli altri due spenti. Così parte da sola.', 'Automation on, the other two off. This way it runs by itself.'))}`
+    ${editor(`<div class="rows">${row(`${L('Quando', 'When')} ${v(L('Qualsiasi carta', 'Any Card'))} ${L('viene avvicinata', 'is tapped')}`, icon('down'), 'head')}
+      ${row(L('+ Aggiungi filtro', '+ Add Filter'), '', 'dim')}${row(L('Automazione', 'Enabled'), sw(true), 'here')}${row(L('Avvisa', 'Notify'), sw(false))}</div>`,
+      L('Il primo interruttore acceso, “Avvisa” spento. Così parte da sola e senza notifiche doppie.', 'The first switch on, “Notify” off. It runs by itself, with no double notifications.'))}
+    <p class="muted">${L('Il nome del primo interruttore cambia con la versione di iOS: con l’iPhone in inglese è “Enabled” o “Automation”. Se vedi anche <b>Conferma prima di eseguire</b>, tienilo spento.', 'The first switch may be called “Enabled” or “Automation”, depending on the iOS version. If you also see <b>Confirm Before Run</b>, keep it off.')}</p>`
   }
   return `<ol>
       <li>${L('Apri l’app <b>Comandi Rapidi</b>, scheda <b>Automazione</b>, e tocca <b>+</b>.', 'Open the <b>Shortcuts</b> app, <b>Automation</b> tab, and tap <b>+</b>.')}</li>
@@ -53,7 +56,7 @@ function automation () {
 
 const problems = () => [
   [L('Ho pagato ma non è arrivato niente', 'I paid but nothing arrived'), `<ul>
-    <li>${ios === '27' ? L('Controlla che <b>Automazione</b> sia attiva e <b>Conferma prima di eseguire</b> sia spenta.', 'Check that <b>Automation</b> is on and <b>Confirm Before Run</b> is off.') : L('Controlla che sia scelto <b>Esegui immediatamente</b>.', 'Check that <b>Run Immediately</b> is selected.')}</li>
+    <li>${ios === '27' ? L('Nelle opzioni dell’automazione controlla che il primo interruttore (<b>Automazione</b>) sia acceso e che <b>Conferma prima di eseguire</b>, se c’è, sia spento.', 'In the automation options check that the first switch (<b>Enabled</b> or <b>Automation</b>) is on and that <b>Confirm Before Run</b>, if shown, is off.') : L('Controlla che sia scelto <b>Esegui immediatamente</b>.', 'Check that <b>Run Immediately</b> is selected.')}</li>
     <li>${L('Controlla di avere internet e che Wallet possa usare i dati cellulare.', 'Check your connection and that Wallet is allowed to use mobile data.')}</li>
     <li>${L('Tornelli di metro e bus: spesso al passaggio non arriva l’importo. Aggiungi quella spesa a mano.', 'Metro and bus gates often don’t send the amount. Add that expense by hand.')}</li>
     <li>${L('Vale solo per i pagamenti con Apple Pay, non per la carta fisica.', 'It only works for Apple Pay, not for the physical card.')}</li></ul>`],
@@ -98,8 +101,7 @@ function render () {
     <li>${L('In <b>Intestazioni</b> aggiungi due righe: a sinistra il nome, a destra il valore.', 'Under <b>Headers</b> add two rows: the name on the left, the value on the right.')}</li></ol>
     ${copy(L('Riga 1 · nome', 'Row 1 · name'), 'apikey')}${copy(L('Riga 1 · valore', 'Row 1 · value'), SUPABASE_KEY)}
     ${copy(L('Riga 2 · nome', 'Row 2 · name'), 'Content-Type')}${copy(L('Riga 2 · valore', 'Row 2 · value'), 'application/json')}
-    ${phone(`<div class="bar"><span>${L('Ottieni contenuti dell’URL', 'Get Contents of URL')}</span></div>
-      <div class="rows">${row('URL', '<span class="mono">…/ingest_applepay</span>')}${row(L('Metodo', 'Method'), 'POST', 'here')}${row('<span class="mono">apikey</span>', '<span class="mono">sb_publishable…</span>')}${row('<span class="mono">Content-Type</span>', '<span class="mono">application/json</span>')}${row(L('Corpo della richiesta', 'Request Body'), 'JSON', 'here')}</div>`,
+    ${editor(`<div class="rows">${row(`${L('Ottieni contenuti di', 'Get contents of')} <span class="mono">…/ingest_applepay</span>`, icon('down'), 'head')}${row(L('Metodo', 'Method'), 'POST', 'here')}${row(L('Intestazioni', 'Headers'), '2', 'sub')}${row('<span class="mono">apikey</span>', '<span class="mono">sb_publi…</span>')}${row('<span class="mono">Content-Type</span>', '<span class="mono">application/json</span>')}${row(L('Corpo della richiesta', 'Request Body'), 'JSON', 'here')}</div>`,
       L('Come deve apparire alla fine di questo passo.', 'How it should look at the end of this step.'))}
     <p class="muted">${L('Questi valori sono pubblici e uguali per tutti. L’unico segreto è il token.', 'These values are public and the same for everyone. The only secret is the token.')}</p>`)}
 
@@ -113,13 +115,15 @@ function render () {
     <ol><li>${L('Tocca lo spazio del valore.', 'Tap the value area.')}</li>
     <li>${L(`Sopra la tastiera tocca <b>${INPUT}</b>. Se non lo vedi, scorri di lato.`, `Above the keyboard tap <b>${INPUT}</b>. If you can’t see it, scroll sideways.`)}</li>
     <li>${L('Tocca la variabile appena inserita e scegli <b>Importo</b>, <b>Esercente</b> o <b>Carta</b>.', 'Tap the variable you just added and choose <b>Amount</b>, <b>Merchant</b> or <b>Card</b>.')}</li></ol>
+    ${phone(`<div class="bar"><span>${L('Ottieni', 'Get')}</span></div><div class="rows">${row(L('Importo', 'Amount'), '<span class="mono">p_amount</span>')}${row(L('Esercente', 'Merchant'), '<span class="mono">p_merchant</span>')}${row(L('Carta', 'Card'), '<span class="mono">p_card</span>')}</div>`,
+      L('Toccando la variabile si apre un elenco. A destra, il campo in cui va ogni voce: sul telefono non lo vedi.', 'Tapping the variable opens a list. On the right, the field each item belongs to: you won’t see that on your phone.'))}
     <figure><div class="pair"><div><b>${L('Giusto', 'Right')}</b><span class="mono">p_amount</span><br>${v(L('Importo', 'Amount'))}</div><div class="no"><b>${L('Sbagliato', 'Wrong')}</b><span class="mono">p_amount</span><br>${L('Importo', 'Amount')}</div></div>
     <figcaption>${L('La variabile è un’etichetta colorata. Se è testo normale, l’hai scritta a mano e non funziona.', 'A variable is a coloured label. If it is plain text, you typed it and it won’t work.')}</figcaption></figure>
     ${phone(`<div class="bar"><span>JSON</span></div><div class="rows">${row('<span class="mono">p_token</span>', '<span class="mono">quid_3f9a…</span>')}${row('<span class="mono">p_amount</span>', v(L('Importo', 'Amount')))}${row('<span class="mono">p_merchant</span>', v(L('Esercente', 'Merchant')))}${row('<span class="mono">p_card</span>', v(L('Carta', 'Card')))}</div>`, L('I quattro campi completi.', 'The four finished fields.'))}`)}
 
   ${step(5, L('Salva e attiva le notifiche', 'Save and turn on notifications'), `
-    <ol>${ios === '27' ? `<li>${L('Nelle impostazioni del comando apri <b>Privacy</b> e attiva <b>Consenti esecuzione quando bloccato</b>.', 'In the shortcut’s settings open <b>Privacy</b> and turn on <b>Allow Running When Locked</b>.')}</li>` : ''}
-    <li>${L('Salva il comando.', 'Save the shortcut.')}</li>
+    <ol>${ios === '27' ? `<li>${L('Tocca la <b>ⓘ</b> in basso, apri <b>Privacy</b> e attiva <b>Consenti esecuzione quando bloccato</b>.', 'Tap <b>ⓘ</b> at the bottom, open <b>Privacy</b> and turn on <b>Allow Running When Locked</b>.')}</li>` : ''}
+    <li>${ios === '27' ? L('Esci con la freccia in alto a sinistra: il comando si salva da solo.', 'Leave with the arrow at the top left: the shortcut saves itself.') : L('Salva il comando.', 'Save the shortcut.')}</li>
     <li>${L('Apri Quid <b>dall’icona sulla schermata Home</b> → Impostazioni → Notifiche → <b>Attiva le notifiche</b>.', 'Open Quid <b>from its Home Screen icon</b> → Impostazioni (Settings) → Notifiche → <b>Attiva le notifiche</b> (Turn on notifications).')}</li></ol>`)}
 
   ${step(6, L('Prova con un pagamento vero', 'Try it with a real payment'), `
@@ -138,6 +142,8 @@ function render () {
 
   <h3>${L('Qualcosa non va?', 'Something not working?')}</h3>
   ${problems()}
+  <div class="box help"><p><b>${L('Hai ancora bisogno di aiuto?', 'Still need help?')}</b><br>${L('Scrivi a', 'Write to')} ${HELP}. ${L('Racconta a che passo sei e aggiungi uno screenshot, ma <b>senza il token</b>.', 'Say which step you are on and add a screenshot, but <b>never include your token</b>.')}</p>
+  <a class="button" href="mailto:${HELP}?subject=${encodeURIComponent('Quid troubleshooting help')}" target="_top">${L('Manda una mail', 'Send an email')}</a></div>
 
   <p class="muted">${L('I disegni sono schematici: nomi e posizioni possono cambiare un po’ da una versione di iOS all’altra.', 'Drawings are simplified: names and positions may vary slightly between iOS versions.')}</p>
   ${embedded ? '' : `<p><a href="../">${L('Apri Quid', 'Open Quid')}</a></p>`}`
