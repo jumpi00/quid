@@ -19,6 +19,7 @@ export function createDemoApi () {
     { id: uid(), name: 'Esselunga', category: 'Spesa', logo: null, aliases: [{ label: 'Esselunga', pattern: 'esselunga' }] }
   ]
   let prefs = []
+  let currency = 'EUR'
   const merchantOf = (text) => merchants.flatMap(m => m.aliases.map(a => ({ m, p: a.pattern })))
     .filter(x => (' ' + norm(text) + ' ').includes(' ' + x.p + ' ')).sort((a, b) => b.p.length - a.p.length)[0]?.m
   const methods = [
@@ -31,7 +32,7 @@ export function createDemoApi () {
   ]
   const t = (days, amount, merchant, c, extra = {}) => ({
     id: uid(), kind: 'expense', method_id: null, amount, merchant, note: '', category_id: c ? cat(c) : null, card: 'Revolut Visa',
-    source: 'applepay', status: 'confirmed', needs_review: false, to_verify: false, recurring_id: null,
+    source: 'applepay', status: 'confirmed', needs_review: false, to_verify: false, recurring_id: null, orig_amount: null, orig_currency: null,
     occurred_on: daysAgo(days), created_at: new Date(Date.now() - days * 864e5).toISOString(), ...extra
   })
   const tx = [
@@ -42,6 +43,7 @@ export function createDemoApi () {
     t(2, 64.1, 'Esselunga', 'Spesa'),
     t(2, 34.99, 'AMZN Amazon EU', 'Shopping', { to_verify: true }),
     t(3, 38, 'Pizzeria Da Mario', 'Ristoranti e bar'),
+    t(3, 16.8, 'Museum Shop London', 'Viaggi', { orig_amount: 14.5, orig_currency: 'GBP' }),
     t(4, 19.9, 'Libreria Hoepli', null, { needs_review: true }),
     t(6, 9.99, 'Spotify', 'Abbonamenti'),
     t(8, 45, 'Farmacia Centrale', 'Salute', { source: 'manual', card: '' }),
@@ -79,6 +81,17 @@ export function createDemoApi () {
       else tx.push({ ...t(0, 0, ''), source: 'manual', card: '', needs_review: false, ...x, id: uid() })
     },
     confirmTx: async (id, patch = {}) => Object.assign(tx.find(y => y.id === id), patch, { status: 'confirmed', needs_review: false }),
+    currency: async () => currency,
+    setCurrency: async (to, rate) => {
+      const conv = (n) => Math.max(Math.round(n * rate * 100) / 100, 0.01)
+      tx.forEach(x => {
+        if (x.orig_currency === to) Object.assign(x, { amount: x.orig_amount, orig_amount: null, orig_currency: null })
+        else Object.assign(x, { amount: conv(x.amount), orig_amount: x.orig_amount ?? x.amount, orig_currency: x.orig_currency ?? currency })
+      })
+      rec.forEach(r => { r.amount = conv(r.amount) })
+      cats.forEach(c => { if (c.budget) c.budget = conv(c.budget) })
+      currency = to
+    },
     methods: async () => clone(methods.sort((a, b) => a.position - b.position)),
     saveMethod: async (m) => {
       if (m.id) Object.assign(methods.find(x => x.id === m.id), m)

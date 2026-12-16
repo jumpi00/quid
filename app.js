@@ -1,6 +1,6 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612160855'
-import { createApi } from './api.js?v=202612160855'
-import { createDemoApi } from './demo.js?v=202612160855'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612160858'
+import { createApi } from './api.js?v=202612160858'
+import { createDemoApi } from './demo.js?v=202612160858'
 
 const GUIDE_URL = 'https://github.com/jumpi00/quid/blob/main/docs/comando-rapido.md'
 // glifo calendario (tratto 1.5px), decorativo: il tocco va al campo data sotto
@@ -30,12 +30,30 @@ async function checkUpdate () {
 
 let sb = null
 let api = null
-const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
+const state = { view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], currency: 'EUR', merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
-const eur = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' })
-const money = (n) => eur.format(Number(n) || 0)
+const formats = {}
+const money = (n, cur = state.currency) => (formats[cur] ||= new Intl.NumberFormat('it-IT', { style: 'currency', currency: cur })).format(Number(n) || 0)
+const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AED', 'ALL', 'AUD', 'BRL', 'CAD', 'CNY', 'CZK', 'DKK', 'EGP', 'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JPY', 'KRW', 'MAD', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'RON', 'RSD', 'SEK', 'SGD', 'THB', 'TND', 'TRY', 'VND', 'ZAR']
+const curNames = new Intl.DisplayNames('it', { type: 'currency' })
+const curOptions = (sel) => [...new Set([sel, ...CURRENCIES])].map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)} · ${esc(curNames.of(c))}</option>`).join('')
+// cambio medio delle banche centrali: al servizio arrivano solo le due valute e la data
+const rates = {}
+async function getRate (from, to, date) {
+  if (from === to) return 1
+  const day = date && date < todayIso() ? date : todayIso()
+  const key = from + to + day
+  if (!rates[key]) {
+    const r = await fetch(`https://api.frankfurter.dev/v2/rate/${from}/${to}?date=${day}`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) }).catch(() => null)
+    const rate = r?.ok && Number((await r.json()).rate)
+    if (!(rate > 0)) throw new Error('Cambio non disponibile')
+    rates[key] = rate
+  }
+  return rates[key]
+}
+const fmtRate = (n) => n.toLocaleString('it-IT', { maximumSignificantDigits: 5 })
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const pad = (n) => String(n).padStart(2, '0')
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -144,7 +162,7 @@ async function boot () {
     return main()
   }
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
+    $app.innerHTML = `<h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160858" alt="">Quid</h1><p class="muted">Configurazione mancante: aggiungi URL e chiave di Supabase in config.js.</p>
       <p><a href="?demo">Apri la demo</a></p>`
     return
   }
@@ -202,7 +220,7 @@ async function loginFromMail ({ hash, code }) {
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
   if (!phone && askedFor()) return enter()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160858" alt="">Quid</h1>
     ${phone && code ? `
     <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
     <div class="mono">${esc(code)}</div>
@@ -220,7 +238,7 @@ async function loginFromMail ({ hash, code }) {
 
 function renderLogin (msg = '') {
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160858" alt="">Quid</h1>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" required>
@@ -284,7 +302,7 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160858" alt="">Quid</h1>
     <h2>Attiva la verifica in due passaggi</h2>
     <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
     <img class="qr" alt="Codice QR per l'app di autenticazione">
@@ -311,7 +329,7 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   $app.innerHTML = `
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160858" alt="">Quid</h1>
     <form id="mfa">
       <label for="totp">Codice dell'app di autenticazione</label>
       <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus>
@@ -340,12 +358,13 @@ async function main () {
 async function refresh () {
   state.allTx = null   // la ricerca ricarica i dati aggiornati
   await guard(async () => {
-    const [cats, inbox, methods, watch, merchants, prefs, admin] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin()])
+    const [cats, inbox, methods, watch, merchants, prefs, admin, currency] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin(), api.currency()])
     state.cats = cats
     state.methods = methods
     state.watch = watch
     state.prefs = prefs
     state.admin = admin
+    state.currency = currency
     setMerchants(merchants)
     state.inbox = inbox
     inbox.forEach(t => state.tx.set(t.id, t))
@@ -359,7 +378,7 @@ async function render () {
   const n = state.inbox.length
   $app.innerHTML = `
     ${api.demo ? '<div class="demo">Modalità demo: dati finti, nulla viene salvato.</div>' : ''}
-    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160855" alt="">Quid</h1>
+    <h1 class="brand"><img class="logo" src="icons/logo.svg?v=202612160858" alt="">Quid</h1>
     <nav>${TABS.map(([k, l]) => `<button data-nav="${k}" ${state.view === k ? 'aria-current="page"' : ''}>${l}${k === 'inbox' && n ? ` ${n}` : ''}</button>`).join('')}</nav>
     <div id="view"></div>
     ${state.view === 'mese' && state.selecting
@@ -537,6 +556,10 @@ const VIEWS = {
         </button>`).join('')}
       <div class="actions"><button data-act="new-cat">Nuova categoria</button></div>
 
+      <h3>Valuta predefinita</h3>
+      <p class="muted">Totali, budget e ricorrenti sono in questa valuta. In ogni movimento puoi sceglierne un’altra: Quid la converte.</p>
+      <select id="base-currency" aria-label="Valuta predefinita">${curOptions(state.currency)}</select>
+
       <h3>Carte, conti e metodi di pagamento</h3>
       <p class="muted">Solo nomi per riconoscerli, nessun dato della banca. Li scegli quando aggiungi una spesa a mano.</p>
       ${state.methods.map(m => `
@@ -662,13 +685,16 @@ function groupMerchants (list) {
 }
 const merchantRow = (g) => `<button class="tx merchant" data-act="merchant" data-id="${esc(g.key)}">${icon(g.m)}<span class="grow">${esc(g.name)}<small>${g.n} ${g.n === 1 ? 'spesa' : 'spese'}</small></span><span class="amt">${money(g.total)}</span></button>`
 
+// cifra pagata, se era in un'altra valuta
+const foreign = (t) => t.orig_currency ? money(t.orig_amount, t.orig_currency) : ''
+
 function txRow (t, selecting = false, withDate = false) {
   const inc = t.kind === 'income'
   const m = inc ? null : merchantOf(t.merchant)
   const title = m?.name || t.merchant || (inc ? 'Entrata' : catName(t.category_id))
   const sub = inc
-    ? [withDate ? fmtShort(t.occurred_on) : '', 'Entrata'].filter(Boolean).join(' · ')
-    : [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', methodName(t.method_id) || t.card || SOURCE[t.source], t.needs_review ? 'da controllare' : '', t.to_verify ? 'da verificare' : ''].filter(Boolean).join(' · ')
+    ? [withDate ? fmtShort(t.occurred_on) : '', 'Entrata', foreign(t)].filter(Boolean).join(' · ')
+    : [withDate ? fmtShort(t.occurred_on) : '', t.merchant ? catName(t.category_id) : '', methodName(t.method_id) || t.card || SOURCE[t.source], foreign(t), t.needs_review ? 'da controllare' : '', t.to_verify ? 'da verificare' : ''].filter(Boolean).join(' · ')
   const inner = `<span class="grow">${esc(title)}<small>${esc(sub)}</small></span><span class="amt">${inc ? '+' : ''}${money(t.amount)}</span>`
   if (selecting) {
     return `<label class="tx sel"><input type="checkbox" data-sel="${t.id}" ${state.selected.has(t.id) ? 'checked' : ''}>${inner}</label>`
@@ -705,7 +731,7 @@ async function runSearch () {
   }
   const words = q.split(/\s+/)
   const hits = state.allTx.filter(t => {
-    const hay = fold([t.merchant, payee(t), t.note, t.card, catName(t.category_id), String(t.amount).replace('.', ','), money(t.amount), fmtDay(t.occurred_on)].join(' '))
+    const hay = fold([t.merchant, payee(t), t.note, t.card, catName(t.category_id), String(t.amount).replace('.', ','), money(t.amount), foreign(t), fmtDay(t.occurred_on)].join(' '))
     return words.every(w => hay.includes(w))
   }).sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))
   const shown = hits.slice(0, 200)
@@ -751,9 +777,9 @@ const head = (title) => `<div class="sheet-head"><h2>${esc(title)}</h2><button t
 const catChips = (selected) => `<div class="chips">${activeCats().map(c => `
   <label><input type="radio" name="category" value="${c.id}" ${c.id === selected ? 'checked' : ''}><span>${esc(c.name)}</span></label>`).join('')}</div>`
 
-function readAmount (fd) {
-  const amount = parseAmount(fd.get('amount'))
-  if (!(amount > 0 && amount < 1000000)) throw new Error('Importo non valido')
+function readAmount (fd, field = 'amount') {
+  const amount = parseAmount(fd.get(field))
+  if (!(amount > 0 && amount < 1e9)) throw new Error('Importo non valido')
   return amount
 }
 
@@ -772,8 +798,17 @@ function openTx (t, mode) {
       <label><input type="radio" name="kind" value="expense" ${kind === 'expense' ? 'checked' : ''}><span>Spesa</span></label>
       <label><input type="radio" name="kind" value="income" ${kind === 'income' ? 'checked' : ''}><span>Entrata</span></label>
     </div>` : ''}
-    <label for="amount">Importo (€)</label>
-    <input id="amount" name="amount" class="big" inputmode="decimal" autocomplete="off" required value="${esc(amountInput(t?.amount))}" ${mode === 'new' ? 'autofocus' : ''}>
+    <div class="two amount">
+      <div><label for="amount">Importo</label>
+      <input id="amount" name="amount" class="big" inputmode="decimal" autocomplete="off" required value="${esc(amountInput(t?.orig_amount ?? t?.amount))}" ${mode === 'new' ? 'autofocus' : ''}></div>
+      <div><label for="currency">Valuta</label>
+      <select id="currency" name="currency">${curOptions(t?.orig_currency || state.currency)}</select></div>
+    </div>
+    <div id="conv" ${t?.orig_currency ? '' : 'hidden'}>
+      <label for="converted">Valore in ${esc(state.currency)}</label>
+      <input id="converted" name="converted" inputmode="decimal" autocomplete="off" value="${esc(t?.orig_currency ? amountInput(t.amount) : '')}">
+      <p class="muted hint after" id="rate-info">È la cifra che conta nei totali. Se la banca ha addebitato un altro importo, scrivilo qui.</p>
+    </div>
     <div class="only-expense"><label>Categoria</label>${catChips(t?.category_id)}</div>
     <label for="merchant">Descrizione</label>
     <input id="merchant" name="merchant" maxlength="120" autocomplete="off" value="${esc(t?.merchant)}" placeholder="${kind === 'income' ? 'Stipendio, rimborso…' : 'Esercente o descrizione'}">
@@ -794,9 +829,15 @@ function openTx (t, mode) {
   </form>`, async (fd) => {
     const k = fd.get('kind') || kind
     const isExp = k === 'expense'
+    const typed = readAmount(fd)
+    const cur = fd.get('currency')
+    const other = cur !== state.currency
+    if (other && !fd.get('converted').trim()) throw new Error(`Scrivi il valore in ${state.currency}`)
     const row = {
       kind: k,
-      amount: readAmount(fd),
+      amount: other ? readAmount(fd, 'converted') : typed,
+      orig_amount: other ? typed : null,
+      orig_currency: other ? cur : null,
       category_id: isExp ? (fd.get('category') || null) : null,
       method_id: isExp ? (fd.get('method') || null) : null,
       merchant: fd.get('merchant').trim(),
@@ -825,6 +866,33 @@ function openTx (t, mode) {
   s.querySelector('[data-merchant]')?.addEventListener('click', () => { s.close(); showMerchant(merchantKey(t.merchant)) })
   const form = s.querySelector('form')
   const title$ = s.querySelector('.sheet-head h2')
+  // conversione automatica; una cifra scritta a mano resta finché non cambi importo o valuta
+  const conv = form.converted
+  let manual = !!t?.orig_currency
+  let turn = 0
+  const convert = async () => {
+    const cur = form.currency.value
+    const mine = ++turn
+    form.querySelector('#conv').hidden = cur === state.currency
+    const n = parseAmount(form.amount.value)
+    if (cur === state.currency || manual) return
+    conv.value = ''
+    if (!(n > 0)) return
+    const info = form.querySelector('#rate-info')
+    info.textContent = 'Cerco il cambio…'
+    try {
+      const rate = await getRate(cur, state.currency, form.date.value)
+      if (mine !== turn) return
+      conv.value = amountInput(Math.max(Math.round(n * rate * 100) / 100, 0.01))
+      info.textContent = `Cambio medio: 1 ${cur} = ${fmtRate(rate)} ${state.currency}. Se la banca ha addebitato un altro importo, scrivilo qui.`
+    } catch {
+      if (mine === turn) info.textContent = 'Cambio non disponibile: scrivi tu il valore.'
+    }
+  }
+  conv.addEventListener('input', () => { manual = true; turn++ })
+  form.amount.addEventListener('input', () => { manual = false; convert() })
+  form.currency.addEventListener('change', () => { manual = false; convert() })
+  form.date.addEventListener('change', convert)
   form.addEventListener('change', (e) => {
     if (e.target.name !== 'kind') return
     form.dataset.kind = e.target.value
@@ -899,7 +967,7 @@ function openRec (r) {
     ${head(r ? 'Spesa ricorrente' : 'Nuova spesa ricorrente')}
     <label for="name">Nome</label>
     <input id="name" name="name" maxlength="80" required value="${esc(r?.name)}" placeholder="Affitto, Netflix, palestra…">
-    <label for="amount">Importo previsto (€)</label>
+    <label for="amount">Importo previsto (${esc(state.currency)})</label>
     <input id="amount" name="amount" inputmode="decimal" autocomplete="off" required value="${esc(amountInput(r?.amount))}">
     <label>Categoria</label>${catChips(r?.category_id)}
     <label for="frequency">Frequenza</label>
@@ -949,7 +1017,7 @@ function openCat (c) {
     ${head(c ? 'Categoria' : 'Nuova categoria')}
     <label for="name">Nome</label>
     <input id="name" name="name" maxlength="40" required value="${esc(c?.name)}">
-    <label for="budget">Budget mensile (€, vuoto = nessuno)</label>
+    <label for="budget">Budget mensile (${esc(state.currency)}, vuoto = nessuno)</label>
     <input id="budget" name="budget" inputmode="decimal" autocomplete="off" value="${esc(amountInput(c?.budget))}">
     ${c ? `<label class="check"><input type="checkbox" name="archived" ${c.archived ? 'checked' : ''}>Archiviata (non compare più nelle scelte)</label>` : ''}
     <div class="err" hidden></div>
@@ -1244,10 +1312,11 @@ async function exportCsv () {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s   // evita formule eseguite da Excel/Numbers
     return '"' + s.replace(/"/g, '""') + '"'
   }
-  const rows = [['data', 'tipo', 'importo', 'descrizione', 'categoria', 'metodo', 'fonte', 'stato', 'carta', 'nota', 'esercente']]
+  const rows = [['data', 'tipo', 'importo', 'descrizione', 'categoria', 'metodo', 'fonte', 'stato', 'carta', 'nota', 'esercente', 'valuta', 'importo originale', 'valuta originale']]
     .concat(all.map(t => [t.occurred_on, t.kind === 'income' ? 'entrata' : 'spesa', String(t.amount).replace('.', ','), t.merchant,
       t.kind === 'income' ? '' : catName(t.category_id), methodName(t.method_id),
-      SOURCE[t.source], t.status === 'pending' ? 'da confermare' : 'confermata', t.card, t.note, t.kind === 'income' ? '' : payee(t)]))
+      SOURCE[t.source], t.status === 'pending' ? 'da confermare' : 'confermata', t.card, t.note, t.kind === 'income' ? '' : payee(t),
+      state.currency, t.orig_currency ? String(t.orig_amount).replace('.', ',') : '', t.orig_currency || '']))
   const blob = new Blob(['﻿' + rows.map(r => r.map(cell).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
@@ -1360,7 +1429,20 @@ $app.addEventListener('input', (e) => {
   searchTimer = setTimeout(() => guard(runSearch), 200)
 })
 
+async function changeCurrency (select) {
+  const from = state.currency; const to = select.value
+  select.disabled = true
+  try {
+    const rate = await getRate(from, to)
+    if (!confirm(`Passare da ${from} a ${to}? Movimenti, budget e ricorrenti vengono convertiti con il cambio di oggi: 1 ${from} = ${fmtRate(rate)} ${to}. La cifra originale di ogni movimento resta salvata.`)) return
+    await api.setCurrency(to, rate)
+    toast(`Valuta predefinita: ${to}`)
+    await refresh()
+  } finally { select.disabled = false; select.value = state.currency }
+}
+
 $app.addEventListener('change', (e) => {
+  if (e.target.id === 'base-currency') { guard(() => changeCurrency(e.target)); return }
   const f = e.target.dataset?.mf
   if (f) { state.mf[f] = e.target.value; render(); return }
   const id = e.target.dataset?.sel

@@ -206,3 +206,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
   background: var(--fg); color: var(--bg); padding: 10px 14px; font-size: 14px; z-index: 10;
   max-width: calc(100% - 32px);
 }
+
+/* importo e valuta affiancati, stessa altezza */
+.two.amount { align-items: stretch; grid-template-columns: 3fr 2fr; }
+.two.amount > div { display: flex; flex-direction: column; }
+.two.amount select { flex: 1; text-overflow: ellipsis; }

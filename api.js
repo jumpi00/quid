@@ -5,7 +5,7 @@ const ok = ({ data, error }) => {
   return data
 }
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]))
-const TX_FIELDS = ['kind', 'amount', 'merchant', 'note', 'category_id', 'method_id', 'occurred_on']
+const TX_FIELDS = ['kind', 'amount', 'merchant', 'note', 'category_id', 'method_id', 'occurred_on', 'orig_amount', 'orig_currency']
 const REC_FIELDS = ['name', 'amount', 'category_id', 'frequency', 'start_date', 'next_index', 'mode', 'active']
 
 export function createApi (sb, url) {
@@ -20,6 +20,10 @@ export function createApi (sb, url) {
         ? ok(await sb.from('categories').update(row).eq('id', c.id))
         : ok(await sb.from('categories').insert(row))
     },
+
+    // valuta predefinita: senza impostazione è l'euro
+    currency: async () => ok(await sb.from('user_settings').select('currency').maybeSingle())?.currency || 'EUR',
+    setCurrency: async (currency, rate) => ok(await sb.rpc('set_currency', { p_currency: currency, p_rate: rate })),
 
     methods: async () =>
       ok(await sb.from('payment_methods').select('*').order('position').order('name')),
