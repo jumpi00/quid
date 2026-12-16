@@ -1,5 +1,5 @@
 // Guida pubblica: nessun dato personale. Il token non passa mai da qui, si copia solo dall'app.
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612161342'
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612161540'
 
 const HELP = 'hello@giampaolozirone.com'
 const RPC = SUPABASE_URL + '/rest/v1/rpc/'
@@ -98,10 +98,9 @@ function render () {
     <li>${L('Nel campo <b>URL</b> incolla questo indirizzo:', 'Paste this address into the <b>URL</b> field:')}</li></ol>
     ${copy(L('Indirizzo', 'Address'), RPC + 'ingest_applepay')}
     <ol start="3"><li>${L('Tocca la freccia per aprire le opzioni. In <b>Metodo</b> scegli <b>POST</b>.', 'Tap the arrow to open the options. Set <b>Method</b> to <b>POST</b>.')}</li>
-    <li>${L('In <b>Intestazioni</b> aggiungi due righe: a sinistra il nome, a destra il valore.', 'Under <b>Headers</b> add two rows: the name on the left, the value on the right.')}</li></ol>
-    ${copy(L('Riga 1 · nome', 'Row 1 · name'), 'apikey')}${copy(L('Riga 1 · valore', 'Row 1 · value'), SUPABASE_KEY)}
-    ${copy(L('Riga 2 · nome', 'Row 2 · name'), 'Content-Type')}${copy(L('Riga 2 · valore', 'Row 2 · value'), 'application/json')}
-    ${editor(`<div class="rows">${row(`${L('Ottieni contenuti di', 'Get contents of')} <span class="mono">…/ingest_applepay</span>`, icon('down'), 'head')}${row(L('Metodo', 'Method'), 'POST', 'here')}${row(L('Intestazioni', 'Headers'), '2', 'sub')}${row('<span class="mono">apikey</span>', '<span class="mono">sb_publi…</span>')}${row('<span class="mono">Content-Type</span>', '<span class="mono">application/json</span>')}${row(L('Corpo della richiesta', 'Request Body'), 'JSON', 'here')}</div>`,
+    <li>${L('In <b>Intestazioni</b> aggiungi una riga: a sinistra il nome, a destra il valore.', 'Under <b>Headers</b> add one row: the name on the left, the value on the right.')}</li></ol>
+    ${copy(L('Intestazione · nome', 'Header · name'), 'apikey')}${copy(L('Intestazione · valore', 'Header · value'), SUPABASE_KEY)}
+    ${editor(`<div class="rows">${row(`${L('Ottieni contenuti di', 'Get contents of')} <span class="mono">…/ingest_applepay</span>`, icon('down'), 'head')}${row(L('Metodo', 'Method'), 'POST', 'here')}${row(L('Intestazioni', 'Headers'), '1', 'sub')}${row('<span class="mono">apikey</span>', '<span class="mono">sb_publi…</span>')}${row(L('Corpo della richiesta', 'Request Body'), 'JSON', 'here')}</div>`,
       L('Come deve apparire alla fine di questo passo.', 'How it should look at the end of this step.'))}
     <p class="muted">${L('Questi valori sono pubblici e uguali per tutti. L’unico segreto è il token.', 'These values are public and the same for everyone. The only secret is the token.')}</p>`)}
 
@@ -110,16 +109,16 @@ function render () {
     ${copy(L('Campo 1 · valore: il tuo token', 'Field 1 · value: your token'), 'p_token')}
     ${copy(L('Campo 2 · valore: variabile Importo', 'Field 2 · value: the Amount variable'), 'p_amount')}
     ${copy(L('Campo 3 · valore: variabile Esercente', 'Field 3 · value: the Merchant variable'), 'p_merchant')}
-    ${copy(L('Campo 4 · valore: variabile Carta', 'Field 4 · value: the Card variable'), 'p_card')}
+    ${copy(L('Campo 4 · valore: variabile Carta o biglietto', 'Field 4 · value: the Card or Pass variable'), 'p_card')}
     <p><b>${L('Come inserire una variabile', 'How to insert a variable')}</b></p>
     <ol><li>${L('Tocca lo spazio del valore.', 'Tap the value area.')}</li>
     <li>${L(`Sopra la tastiera tocca <b>${INPUT}</b>. Se non lo vedi, scorri di lato.`, `Above the keyboard tap <b>${INPUT}</b>. If you can’t see it, scroll sideways.`)}</li>
-    <li>${L('Tocca la variabile appena inserita e scegli <b>Importo</b>, <b>Esercente</b> o <b>Carta</b>.', 'Tap the variable you just added and choose <b>Amount</b>, <b>Merchant</b> or <b>Card</b>.')}</li></ol>
-    ${phone(`<div class="bar"><span>${L('Ottieni', 'Get')}</span></div><div class="rows">${row(L('Importo', 'Amount'), '<span class="mono">p_amount</span>')}${row(L('Esercente', 'Merchant'), '<span class="mono">p_merchant</span>')}${row(L('Carta', 'Card'), '<span class="mono">p_card</span>')}</div>`,
+    <li>${L('Tocca la variabile appena inserita e scegli <b>Importo</b>, <b>Esercente</b> o <b>Carta o biglietto</b> (su alcuni iPhone solo <b>Carta</b>). Non scegliere <b>Nome</b>: è un’altra voce.', 'Tap the variable you just added and choose <b>Amount</b>, <b>Merchant</b> or <b>Card or Pass</b> (just <b>Card</b> on some iPhones). Don’t choose <b>Name</b>: it is a different item.')}</li></ol>
+    ${phone(`<div class="bar"><span>${L('Ottieni', 'Get')}</span></div><div class="rows">${row(L('Importo', 'Amount'), '<span class="mono">p_amount</span>')}${row(L('Esercente', 'Merchant'), '<span class="mono">p_merchant</span>')}${row(L('Carta o biglietto', 'Card or Pass'), '<span class="mono">p_card</span>')}</div>`,
       L('Toccando la variabile si apre un elenco. A destra, il campo in cui va ogni voce: sul telefono non lo vedi.', 'Tapping the variable opens a list. On the right, the field each item belongs to: you won’t see that on your phone.'))}
     <figure><div class="pair"><div><b>${L('Giusto', 'Right')}</b><span class="mono">p_amount</span><br>${v(L('Importo', 'Amount'))}</div><div class="no"><b>${L('Sbagliato', 'Wrong')}</b><span class="mono">p_amount</span><br>${L('Importo', 'Amount')}</div></div>
     <figcaption>${L('La variabile è un’etichetta colorata. Se è testo normale, l’hai scritta a mano e non funziona.', 'A variable is a coloured label. If it is plain text, you typed it and it won’t work.')}</figcaption></figure>
-    ${phone(`<div class="bar"><span>JSON</span></div><div class="rows">${row('<span class="mono">p_token</span>', '<span class="mono">quid_3f9a…</span>')}${row('<span class="mono">p_amount</span>', v(L('Importo', 'Amount')))}${row('<span class="mono">p_merchant</span>', v(L('Esercente', 'Merchant')))}${row('<span class="mono">p_card</span>', v(L('Carta', 'Card')))}</div>`, L('I quattro campi completi.', 'The four finished fields.'))}`)}
+    ${phone(`<div class="bar"><span>JSON</span></div><div class="rows">${row('<span class="mono">p_token</span>', '<span class="mono">quid_3f9a…</span>')}${row('<span class="mono">p_amount</span>', v(L('Importo', 'Amount')))}${row('<span class="mono">p_merchant</span>', v(L('Esercente', 'Merchant')))}${row('<span class="mono">p_card</span>', v(L('Carta o biglietto', 'Card or Pass')))}</div>`, L('I quattro campi completi.', 'The four finished fields.'))}`)}
 
   ${step(5, L('Salva e attiva le notifiche', 'Save and turn on notifications'), `
     <ol>${ios === '27' ? `<li>${L('Tocca la <b>ⓘ</b> in basso, apri <b>Privacy</b> e attiva <b>Consenti esecuzione quando bloccato</b>.', 'Tap <b>ⓘ</b> at the bottom, open <b>Privacy</b> and turn on <b>Allow Running When Locked</b>.')}</li>` : ''}
