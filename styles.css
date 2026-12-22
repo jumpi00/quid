@@ -187,12 +187,12 @@ input.sw:checked::after { transform: translateX(18px); }
 .slide .donut { margin-top: 0; }
 .slide-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 24px; padding: 0 4px; font-size: 14px; white-space: nowrap; }
 .keys { display: flex; gap: 12px; font-size: 12px; font-weight: 500; color: var(--testo); }
-.key { display: inline-flex; align-items: center; gap: 5px; }
+.keys .key { display: inline-flex; align-items: center; gap: 5px; }
 .key::first-letter { text-transform: uppercase; }
-.key::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--g2); }
-.key.k1::before { background: var(--g4); }
-.key.ln::before { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2.5px solid var(--g2); }
-.key.ln.k1::before { border-top: 2px dashed var(--testo-2); }
+.keys .key::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--g2); }
+.keys .key.k1::before { background: var(--g4); }
+.keys .key.ln::before { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2.5px solid var(--g2); }
+.keys .key.ln.k1::before { border-top: 2px dashed var(--testo-2); }
 .plot { position: relative; height: 136px; display: grid; place-items: center; }
 .plot p { margin: 0; font-size: 12px; color: var(--testo-2); }
 .plot canvas { position: absolute; inset: 0; touch-action: pan-x pan-y; }
@@ -384,14 +384,48 @@ form, .card, dialog * { max-width: 100%; }
 .version { margin: 24px 0 0; font-size: 12px; text-align: center; }
 
 /* ---------------------------------------------------------------- accesso */
-.gate { min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 56px); display: flex; flex-direction: column; }
-.gate form { flex: 1; display: flex; flex-direction: column; }
-.gate h1 { margin-bottom: 12px; }
-.gate .logo { width: 72px; height: 72px; display: block; border-radius: 20px; margin: 8px 0 24px; }
+#app.login { padding: 0; }
+.gate { min-height: 100dvh; display: flex; flex-direction: column; }
+.gate-top { position: relative; flex: none; background: linear-gradient(var(--brillante), var(--tenue) 260px); padding: calc(env(safe-area-inset-top) + 74px) 20px 42px; }
+.gate-top.small { padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 44px; }
+.gate-top .back { position: absolute; left: 20px; top: calc(env(safe-area-inset-top) + 10px); --taglio: var(--brillante); }
+.gate-ring { position: relative; width: 160px; height: 160px; margin: 0 auto; display: grid; place-items: center; }
+.gate-ring svg:not(.i) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.small .gate-ring { width: 72px; height: 72px; }
+.gate-mid { position: relative; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--sfondo); }
+.gate-mid .i { width: 32px; height: 32px; }
+.gate-mid.logo { border-radius: 20px; }
+.gate-sheet { flex: 1; display: flex; flex-direction: column; margin-top: -24px; position: relative; background: var(--sfondo); border-radius: 24px 24px 0 0; padding: 28px 20px calc(env(safe-area-inset-bottom) + 28px); }
+.gate-sheet form { flex: 1; display: flex; flex-direction: column; }
+.gate-sheet h1 { font-size: 24px; line-height: 1.25; text-align: center; text-wrap: balance; margin-bottom: 16px; }
+.gate-sheet h1 + p { text-align: center; text-wrap: pretty; margin-bottom: 4px; overflow-wrap: anywhere; }
+.gate-sheet .f, .gate-sheet .otp, .gate-sheet .err { margin-top: 12px; }
+.gate-sheet button:not(.primary) { margin-top: 16px; width: 100%; }
+.gate-sheet button.link { min-height: 44px; margin-top: 8px; }
+.gate-sheet .hint { margin-top: 12px; }
+.gate-sheet .lead { font-weight: 600; margin: 20px 0 0; }
 .gate-foot { margin-top: auto; padding-top: 24px; display: grid; gap: 10px; }
 .gate-foot button { min-height: 48px; width: 100%; }
 .gate-foot .primary { background: var(--accento); color: var(--testo); }
-.gate > .gate-foot:last-child:not(:only-child) { margin-top: 0; padding-top: 10px; }
+.gate-foot .primary:disabled { background: var(--grigio-200); color: var(--spento); }
+.gate .err { display: flex; align-items: center; gap: 8px; font-weight: 500; padding: 10px 12px; --taglio: var(--rosso-fondo); }
+/* caselle del codice */
+.otp { position: relative; }
+.cells, .otp.still { display: flex; gap: 8px; }
+.otp i { flex: 1; min-width: 0; height: 56px; display: grid; place-items: center; border: 1.5px solid var(--grigio-300); border-radius: 12px; font-style: normal; font-weight: 600; font-size: 20px; }
+.otp i.on { border: 2px solid var(--primario); }
+.otp.bad i { border-color: var(--rosso-pieno); }
+.otp input { position: absolute; inset: 0; height: 100%; color: transparent; caret-color: transparent; }
+.otp input::selection { background: transparent; }
+.otp input:focus-visible { outline: none; }
+.otp input:-webkit-autofill { opacity: 0; }
+@media (max-height: 740px) {
+  .gate-top:not(.small) { padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 38px; }
+  .gate-top:not(.small) .gate-ring { width: 124px; height: 124px; }
+  .gate-top:not(.small) .gate-mid { width: 56px; height: 56px; }
+  .gate-top:not(.small) .gate-mid .i { width: 26px; height: 26px; }
+  .gate-mid.logo { border-radius: 16px; }
+}
 .option { display: flex; align-items: flex-start; gap: 12px; border: 1.5px solid var(--grigio-300); border-radius: 12px; padding: 16px 14px; margin-top: 12px; font-size: 14px; color: var(--testo); cursor: pointer; }
 .option:has(input:checked) { border: 2px solid var(--primario); }
 .option input { order: 2; }
@@ -424,8 +458,9 @@ a.row-btn { text-decoration: none; }
 @media (max-width: 350px) {
   .leg.r { padding-left: 4px; } .leg.l { padding-right: 4px; }
   .hero { padding-left: 10px; padding-right: 10px; }
-  .slide-top { font-size: 13px; gap: 8px; } .keys { gap: 8px; font-size: 11px; } .key.ln::before { width: 10px; }
+  .slide-top { font-size: 13px; gap: 8px; } .keys { gap: 8px; font-size: 11px; } .keys .key.ln::before { width: 10px; }
   .slides { margin-left: -10px; margin-right: -10px; } .slide { padding: 0 10px; }
   .nav-items { padding: 0 2px; } .nav-items button { font-size: 10px; }
 }
 .section-head h3 { font-size: 18px; }
+.gate textarea { resize: none; }

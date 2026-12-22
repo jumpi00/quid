@@ -1,8 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221107'
-import { createApi } from './api.js?v=202612221107'
-import { createDemoApi } from './demo.js?v=202612221107'
-import { ico, sprite } from './icone.js?v=202612221107'
-import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221107'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221113'
+import { createApi } from './api.js?v=202612221113'
+import { createDemoApi } from './demo.js?v=202612221113'
+import { ico, sprite } from './icone.js?v=202612221113'
+import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221113'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -261,15 +261,16 @@ async function loginFromMail ({ hash, code }) {
   // entra da solo se il codice è stato chiesto da questo browser nell'ultima ora. Altrimenti serve un tocco:
   // così non lo consumano i controlli antivirus della posta e nessuno può farti entrare in un account non tuo
   if (!phone && askedFor()) return enter()
-  gate(`
-    <h1>Entra in Quid</h1>
-    ${phone && code ? `
-    <p>Su iPhone la mail apre Safari, che è separato dall’app sulla schermata Home. Per entrare nell’app copia il codice, torna su Quid e tocca “Incolla il codice”.</p>
-    <div class="mono">${esc(code)}</div>
-    <div class="gate-foot"><button class="primary" type="button" id="copy-code">Copia il codice</button><button type="button" id="enter">Accedi qui in Safari</button></div>`
-    : `<p>Vuoi accedere a Quid su questo dispositivo?</p>
+  gate(phone && code ? `
+    <h1>Il codice è pronto</h1>
+    <p class="muted">Questa pagina si è aperta in Safari. Se usi Quid dalla schermata Home, copia il codice e incollalo lì.</p>
+    <div class="otp still" role="img" aria-label="Codice ${esc(code.split('').join(' '))}">${cells(code)}</div>
+    <button class="link" type="button" id="enter">Accedi qui in Safari</button>
+    <div class="gate-foot"><button class="primary" type="button" id="copy-code">Copia il codice</button></div>`
+    : `
+    <h1>Accedere su questo dispositivo?</h1>
     <p class="muted">Continua solo se hai chiesto tu il codice.</p>
-    <div class="gate-foot"><button class="primary" type="button" id="enter">Accedi</button></div>`}`)
+    <div class="gate-foot"><button class="primary" type="button" id="enter">Accedi</button></div>`, { icon: 'smartphone' })
   $app.querySelector('#enter').addEventListener('click', (e) => { e.target.disabled = true; guard(enter) })
   $app.querySelector('#copy-code')?.addEventListener('click', () => guard(async () => {
     await navigator.clipboard.writeText(code)
@@ -277,66 +278,124 @@ async function loginFromMail ({ hash, code }) {
   }))
 }
 
-function renderLogin (msg = '') {
+// caselle del codice: sopra c'è un solo campo vero, invisibile, così funzionano incolla e suggerimento della tastiera
+const cells = (v = '', on = -1) => Array.from({ length: Math.max(6, v.length) }, (_, i) => `<i${i === on ? ' class="on"' : ''}>${esc(v[i] || '')}</i>`).join('')
+const codeField = (id, label, extra = '') => `<div class="otp"><div class="cells" aria-hidden="true">${cells()}</div><input id="${id}" name="code" aria-label="${label}" inputmode="numeric" autocomplete="one-time-code" ${extra}></div>`
+function wireCode (max) {
+  const input = $app.querySelector('.otp input')
+  const box = $app.querySelector('.otp .cells')
+  const draw = () => { box.innerHTML = cells(input.value, document.activeElement === input ? Math.min(input.value.length, Math.max(6, input.value.length) - 1) : -1) }
+  const end = () => { if (input.selectionStart === input.selectionEnd) input.setSelectionRange(input.value.length, input.value.length) }
+  input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, max); gateErr(''); draw() })
+  input.addEventListener('focus', () => { end(); draw() })
+  input.addEventListener('click', end)
+  input.addEventListener('blur', draw)
+  return { input, set: (v) => { input.value = v; draw() }, focus: () => { input.focus(); draw() } }
+}
+// errore sotto al campo, con il bordo del campo in rosso
+function gateErr (msg) {
+  const err = $app.querySelector('.err')
+  err.innerHTML = msg ? `${ico('circle-alert')}<span>${esc(msg)}</span>` : ''
+  err.hidden = !msg
+  $app.querySelector('.otp, .f')?.classList.toggle('bad', !!msg)
+}
+const ERR = '<div class="err" role="alert" hidden></div>'
+const offline = (e) => e?.name === 'AuthRetryableFetchError'
+const OFFLINE = 'Il server non risponde: controlla la connessione e riprova.'
+async function pasted () {
+  try { return await navigator.clipboard.readText() } catch { gateErr('Non riesco a leggere gli appunti: tieni premuto sul campo e scegli Incolla.'); return null }
+}
+const canPaste = () => !!navigator.clipboard?.readText
+
+function renderLogin (msg = '', typed = '') {
+  const asked = askedFor()
+  if (asked) return renderCode(asked, msg)
   gate(`
-    <form id="login">
+    <form id="login" novalidate>
       <h1>Entra in Quid</h1>
       <p class="muted">Le tue spese in un posto solo. Si entra con l’email, senza password da ricordare.</p>
-      <div class="f"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+      <div class="f"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="nome@esempio.it" value="${esc(typed)}"></div>
+      ${ERR}
+      <p class="muted hint">Per ora in Quid si entra solo su invito.</p>
       <div class="gate-foot"><button class="primary" type="submit">Inviami il codice</button></div>
-    </form>
-    <form id="code" hidden>
-      <h1>Controlla la mail</h1>
-      <p class="muted">Se l'indirizzo è autorizzato riceverai una mail. ${isIos() && inApp() ? 'Inserisci qui il codice che contiene.' : 'Tocca il pulsante nella mail se la apri su questo dispositivo, oppure inserisci qui il codice.'}</p>
-      <div class="f"><label for="otp">Codice ricevuto via email</label><input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></div>
-      <div class="gate-foot"><button class="primary" type="submit">Accedi</button>
-      ${navigator.clipboard?.readText ? '<button type="button" id="paste-code">Incolla il codice</button>' : ''}
-      <button type="button" id="restart">Chiedi un altro codice</button></div>
-    </form>
-    <div class="err" ${msg ? '' : 'hidden'}>${esc(msg)}</div>`)
-  // l'errore sta sotto al campo del modulo aperto, non in fondo alla pagina
-  const place = () => $app.querySelector('form:not([hidden]) .gate-foot').before(err)
-  const err = $app.querySelector('.err')
-  const fail = (m) => { place(); err.textContent = m; err.hidden = false }
-  place()
-  let email = askedFor()
-  const showCode = (on) => { $app.querySelector('#login').hidden = on; $app.querySelector('#code').hidden = !on; err.hidden = true }
-  if (email) { showCode(true); if (msg) fail(msg) }
-  $app.querySelector('#restart').addEventListener('click', () => {
-    localStorage.removeItem(OTP_KEY)
-    $app.querySelector('#email').value = email
-    showCode(false)
-  })
-  $app.querySelector('#paste-code')?.addEventListener('click', async () => {
-    let text = ''
-    try { text = await navigator.clipboard.readText() } catch { return fail('Non riesco a leggere gli appunti: tieni premuto sul campo e scegli Incolla.') }
-    const code = text.replace(/\s/g, '')
-    if (!/^\d{6,10}$/.test(code)) return fail('Negli appunti non c’è un codice: copialo dalla mail e riprova.')
-    $app.querySelector('#otp').value = code
-    $app.querySelector('#code').requestSubmit($app.querySelector('#code [type=submit]'))
-  })
+    </form>`)
+  if (msg) { gateErr(msg); $app.querySelector('.f').classList.remove('bad') }
+  const input = $app.querySelector('#email')
+  input.addEventListener('input', () => gateErr(''))
   $app.querySelector('#login').addEventListener('submit', async (e) => {
     e.preventDefault()
-    email = new FormData(e.target).get('email').trim().toLowerCase()
-    e.submitter.disabled = true
+    const btn = e.target.querySelector('[type=submit]')
+    const email = input.value.trim().toLowerCase()
+    if (!email) return gateErr('Scrivi la tua email.')
+    if (!input.validity.valid || !/@.+\.[^.]{2,}$/.test(email)) return gateErr('Controlla l’indirizzo: sembra incompleto.')
+    btn.disabled = true
     const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-    e.submitter.disabled = false
+    btn.disabled = false
     // non diciamo se l'email esiste: mostriamo comunque il campo codice
-    if (error && /rate|limit|seconds/i.test(error.message)) return fail('Troppi tentativi: riprova tra qualche minuto.')
+    if (offline(error)) return gateErr(OFFLINE)
+    if (error && /rate|limit|seconds/i.test(error.message)) return gateErr('Troppi tentativi: riprova tra qualche minuto.')
     localStorage.setItem(OTP_KEY, JSON.stringify({ email, at: Date.now() }))
-    showCode(true)
-    $app.querySelector('#otp').focus()
+    renderCode(email).focus()
   })
-  $app.querySelector('#code').addEventListener('submit', async (e) => {
+}
+
+function renderCode (email, msg = '') {
+  gate(`
+    <form id="code" novalidate>
+      <h1>Controlla la mail</h1>
+      <p class="muted">Se <strong>${esc(email)}</strong> è autorizzato, riceverai una mail. ${isIos() && inApp() ? 'Inserisci qui il codice che contiene.' : 'Tocca il pulsante nella mail se la apri su questo dispositivo, oppure inserisci qui il codice.'}</p>
+      ${codeField('otp', 'Codice ricevuto via email')}
+      ${ERR}
+      ${canPaste() ? '<button type="button" id="paste-code">Incolla il codice</button>' : ''}
+      <button type="button" class="link" data-restart>Chiedi un altro codice</button>
+      <div class="gate-foot"><button class="primary" type="submit">Accedi</button></div>
+    </form>`, { icon: 'mail', back: 'data-restart aria-label="Indietro"' })
+  const code = wireCode(10)
+  const form = $app.querySelector('#code')
+  if (msg) gateErr(msg)
+  $app.querySelectorAll('[data-restart]').forEach(b => b.addEventListener('click', () => {
+    localStorage.removeItem(OTP_KEY)
+    renderLogin('', email)
+  }))
+  $app.querySelector('#paste-code')?.addEventListener('click', async () => {
+    const text = await pasted()
+    if (text === null) return
+    const value = text.replace(/\s/g, '')
+    if (!/^\d{6,10}$/.test(value)) return gateErr('Negli appunti non c’è un codice: copialo dalla mail e riprova.')
+    gateErr('')
+    code.set(value)
+    form.requestSubmit()
+  })
+  form.addEventListener('submit', async (e) => {
     e.preventDefault()
-    e.submitter.disabled = true
-    const token = new FormData(e.target).get('otp').trim()
-    const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' })
-    e.submitter.disabled = false
-    if (error) return fail('Codice non valido o scaduto.')
+    const btn = form.querySelector('[type=submit]')
+    if (btn.disabled) return
+    if (code.input.value.length < 6) return gateErr('Il codice ha almeno 6 cifre.')
+    btn.disabled = true
+    const { error } = await sb.auth.verifyOtp({ email, token: code.input.value, type: 'email' })
+    btn.disabled = false
+    if (error) return gateErr(offline(error) ? OFFLINE : 'Codice sbagliato o scaduto. Riprova o chiedine un altro.')
     localStorage.removeItem(OTP_KEY)
     authGate()
   })
+  return code
+}
+
+// codice dell'app di autenticazione, sia quando si attiva sia a ogni accesso
+function wireMfa (factorId) {
+  const code = wireCode(6)
+  $app.querySelector('#mfa').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const btn = e.target.querySelector('[type=submit]')
+    if (btn.disabled) return
+    if (code.input.value.length < 6) return gateErr('Il codice ha 6 cifre.')
+    btn.disabled = true
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.input.value })
+    btn.disabled = false
+    if (error) return gateErr(offline(error) ? OFFLINE : 'Codice sbagliato: scrivi quello che vedi adesso nell’app.')
+    authGate()
+  })
+  return code
 }
 
 async function renderMfaEnroll () {
@@ -346,24 +405,25 @@ async function renderMfaEnroll () {
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Quid ' + new Date().toISOString().slice(0, 10) })
   if (error) return renderLogin(error.message)
   gate(`
-    <h1>Attiva la verifica in due passaggi</h1>
-    <p class="muted">Obbligatoria. Inquadra il codice con un'app di autenticazione (Password di iPhone, Google Authenticator, 1Password…) oppure copia la chiave.</p>
-    <img class="qr" alt="Codice QR per l'app di autenticazione">
-    <div class="mono">${esc(data.totp.secret)}</div>
-    <form id="mfa">
-      <div class="f"><label for="totp">Codice a 6 cifre generato dall'app</label><input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></div>
-      <div class="err" hidden></div>
+    <form id="mfa" novalidate>
+      <h1>Proteggi il tuo account</h1>
+      <p class="muted">Inquadra il codice con un’app di autenticazione, per esempio Password di iPhone, oppure copia la chiave.</p>
+      <img class="qr" alt="Codice QR per l’app di autenticazione">
+      <button type="button" id="copy-key">Copia la chiave</button>
+      <div class="mono" hidden>${esc(data.totp.secret)}</div>
+      <p class="lead">Codice generato dall’app</p>
+      ${codeField('totp', 'Codice a 6 cifre generato dall’app')}
+      ${ERR}
       <div class="gate-foot"><button class="primary" type="submit">Attiva</button></div>
-    </form>
-    <div class="gate-foot"><button type="button" data-act="logout">Esci</button></div>`)
+    </form>`, { icon: 'shield-check', small: true, back: LEAVE })
   $app.querySelector('.qr').src = data.totp.qr_code
-  $app.querySelector('#mfa').addEventListener('submit', async (e) => {
-    e.preventDefault()
-    const code = new FormData(e.target).get('totp').trim()
-    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: data.id, code })
-    if (error) { const err = $app.querySelector('.err'); err.textContent = 'Codice non valido, riprova.'; err.hidden = false; return }
-    authGate()
+  // la chiave si vede solo se la chiedi: serve anche a chi la deve scrivere a mano
+  $app.querySelector('#copy-key').addEventListener('click', async (e) => {
+    const b = e.currentTarget
+    $app.querySelector('.mono').hidden = false
+    try { await navigator.clipboard.writeText(data.totp.secret); b.textContent = 'Chiave copiata' } catch { toast('Copia la chiave a mano') }
   })
+  wireMfa(data.id)
 }
 
 async function renderMfaVerify () {
@@ -371,20 +431,15 @@ async function renderMfaVerify () {
   const factor = data?.totp?.find(f => f.status === 'verified')
   if (!factor) return renderMfaEnroll()
   gate(`
-    <form id="mfa">
-      <h1>Verifica in due passaggi</h1>
-      <div class="f"><label for="totp">Codice dell'app di autenticazione</label><input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required autofocus></div>
-      <div class="err" hidden></div>
-      <div class="gate-foot"><button class="primary" type="submit">Verifica</button></div>
-    </form>
-    <div class="gate-foot"><button type="button" data-act="logout">Esci</button></div>`)
-  $app.querySelector('#mfa').addEventListener('submit', async (e) => {
-    e.preventDefault()
-    const code = new FormData(e.target).get('totp').trim()
-    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code })
-    if (error) { const err = $app.querySelector('.err'); err.textContent = 'Codice non valido, riprova.'; err.hidden = false; return }
-    authGate()
-  })
+    <form id="mfa" novalidate>
+      <h1>Ancora un passaggio</h1>
+      <p class="muted">Scrivi il codice a 6 cifre della tua app di autenticazione.</p>
+      ${codeField('totp', 'Codice a 6 cifre dell’app di autenticazione')}
+      ${ERR}
+      <button type="button" class="link" data-act="logout">Usa un’altra email</button>
+      <div class="gate-foot"><button class="primary" type="submit">Continua</button></div>
+    </form>`, { icon: 'shield-check', back: LEAVE })
+  wireMfa(factor.id).focus()
 }
 
 // ---------------------------------------------------------------- app
@@ -428,14 +483,13 @@ async function refresh () {
 // primo accesso: la modalità riservata è già selezionata, ma si può scegliere di no
 function renderWelcome () {
   gate(`
-    <h1>Come vuoi salvare le tue spese?</h1>
     <form id="welcome">
+      <h1>Come vuoi salvare le tue spese?</h1>
       <label class="option"><input type="radio" name="mode" value="vault" checked><span><strong>Modalità riservata</strong> (consigliata)<small>Nel database non c’è scritto di chi sono le spese. Ti diamo un codice di recupero da salvare: se lo perdi insieme a tutti i dispositivi collegati, le spese sono perse.</small></span></label>
       <label class="option"><input type="radio" name="mode" value="account"><span><strong>Collegate all’account</strong><small>Per rientrare bastano email e verifica in due passaggi. Chi gestisce il database può vedere di chi sono le spese.</small></span></label>
       <p class="muted hint after">In entrambi i casi gli altri utenti non vedono nulla. Puoi cambiare quando vuoi da Opzioni → Profilo.</p>
       <div class="gate-foot"><button class="primary" type="submit">Continua</button></div>
-    </form>
-    <div class="gate-foot"><button type="button" data-act="logout">Esci</button></div>`)
+    </form>`, { icon: 'lock', small: true, back: LEAVE })
   $app.querySelector('#welcome').addEventListener('submit', async (e) => {
     e.preventDefault()
     if (new FormData(e.target).get('mode') === 'vault') return vaultCode(enter)
@@ -450,21 +504,31 @@ function renderUnlock () {
   if ($sheet.open) $sheet.close()
   state.cats = []; state.inbox = []; state.allTx = null; state.tx.clear()
   gate(`
-    <h1>Modalità riservata</h1>
-    <p class="muted">Le tue spese si aprono solo con il codice di recupero. Su questo dispositivo va inserito una volta.</p>
-    <form id="unlock">
-      <div class="f"><label for="key">Codice di recupero</label><textarea id="key" name="key" rows="2" autocomplete="off" autocapitalize="characters" spellcheck="false" required></textarea></div>
-      <div class="err" hidden></div>
-      <div class="gate-foot"><button class="primary" type="submit">Apri le mie spese</button></div>
-    </form>
-    <p class="muted hint after">Non lo trovi? Su un dispositivo già collegato è in Opzioni → Profilo → Modalità riservata. Senza il codice le spese non si possono aprire, nemmeno dall’admin.</p>
-    <div class="gate-foot"><button type="button" data-act="logout">Esci</button></div>`)
-  const err = $app.querySelector('.err')
-  $app.querySelector('#unlock').addEventListener('submit', async (e) => {
+    <form id="unlock" novalidate>
+      <h1>Apri le tue spese</h1>
+      <p class="muted">Questo dispositivo è nuovo. Inserisci il codice di recupero, una volta sola.</p>
+      <div class="f"><label for="key">Codice di recupero</label><textarea id="key" name="key" rows="2" placeholder="32 caratteri" autocomplete="off" autocapitalize="characters" spellcheck="false"></textarea></div>
+      ${ERR}
+      ${canPaste() ? '<button type="button" id="paste-key">Incolla il codice</button>' : ''}
+      <p class="muted hint">Su un dispositivo già collegato lo trovi in Opzioni → Profilo → Modalità riservata. Senza il codice nessuno può aprire le tue spese, nemmeno l’admin.</p>
+      <div class="gate-foot"><button class="primary" type="submit">Apri</button></div>
+    </form>`, { icon: 'key-round', back: LEAVE })
+  const form = $app.querySelector('#unlock')
+  const field = $app.querySelector('#key')
+  const fail = gateErr
+  field.addEventListener('input', () => gateErr(''))
+  $app.querySelector('#paste-key')?.addEventListener('click', async () => {
+    const text = await pasted()
+    if (text === null) return
+    if (!validKey(readKey(text))) return fail('Negli appunti non c’è un codice di recupero: copialo e riprova.')
+    field.value = text.trim()
+    form.requestSubmit()
+  })
+  form.addEventListener('submit', async (e) => {
     e.preventDefault()
-    const btn = e.submitter || e.target.querySelector('[type=submit]')
-    const key = readKey(new FormData(e.target).get('key'))
-    const fail = (m) => { err.textContent = m; err.hidden = false }
+    const btn = form.querySelector('[type=submit]')
+    if (btn.disabled) return
+    const key = readKey(field.value)
     if (!validKey(key)) return fail(`Il codice ha 32 caratteri: qui ce ne sono ${key.length}.`)
     const before = getKey()
     btn.disabled = true
@@ -486,11 +550,21 @@ function paint (home) {
 }
 
 // schermate fuori dall'app: accesso, primo avvio, codice di recupero
-function gate (html) {
+// in testata la ciambella della Home con al centro il logo o un'icona; small = testata bassa, per le pagine lunghe
+function gate (html, { icon = '', back = '', small = false } = {}) {
   renderTurn++
-  paint(false)
-  $app.className = ''
-  $app.innerHTML = `<div class="gate"><img class="logo" src="icons/logo.svg?v=202612221107" alt="Quid">${html}</div>`
+  paint(true)
+  $app.className = 'login'
+  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221113" alt="Quid">`
+  $app.innerHTML = `<div class="gate"><div class="gate-top ${small ? 'small' : ''}">${back ? `<button type="button" class="round back" ${back}>${ico('chevron-left')}</button>` : ''}<div class="gate-ring">${small ? '' : ring()}${mid}</div></div><div class="gate-sheet">${html}</div></div>`
+  scrollTo(0, 0)
+}
+const LEAVE = 'data-act="leave" aria-label="Esci e usa un’altra email"'
+const STRIPES = '<defs><pattern id="righe" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(60)"><rect class="righe-base" width="7" height="7"/><path class="righe-line" d="M0 0V7"/></pattern></defs>'
+// le stesse fette del disegno su Figma
+function ring () {
+  let a = -0.75
+  return `<svg viewBox="0 0 160 160" aria-hidden="true">${STRIPES}${[34, 18, 16, 11, 8, 13].map((p, i) => { const w = p / 100 * 2 * Math.PI; const out = `<path class="c${i + 1}" d="${slicePath(a + 0.025, a + w - 0.025)}"/>`; a += w; return out }).join('')}</svg>`
 }
 
 const navBar = () => {
@@ -624,7 +698,7 @@ function donut (d) {
   const size = money(total).length
   return `<div class="donut">
     <div class="leg l">${leg(top.slice(half))}</div>
-    <div class="donut-ring"><svg viewBox="0 0 160 160" aria-hidden="true"><defs><pattern id="righe" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(60)"><rect class="righe-base" width="7" height="7"/><path class="righe-line" d="M0 0V7"/></pattern></defs>${top.length ? paths : '<circle class="ring-empty" cx="80" cy="80" r="64"/>'}</svg>
+    <div class="donut-ring"><svg viewBox="0 0 160 160" aria-hidden="true">${STRIPES}${top.length ? paths : '<circle class="ring-empty" cx="80" cy="80" r="64"/>'}</svg>
       <div class="donut-mid"><span>Spese totali</span><strong class="${size > 12 ? 'xlong' : size > 10 ? 'long' : ''}">${dec ? `${esc(int)}<small>,${esc(dec.slice(0, 2))}</small>${esc(dec.slice(2))}` : esc(int)}</strong></div></div>
     <div class="leg r ${half <= 3 ? 'wide' : ''}">${leg(top.slice(0, half))}</div>
   </div>`
@@ -1857,6 +1931,7 @@ const ACTIONS = {
     toast('Modalità riservata disattivata')
     await refresh()
   },
+  leave: () => { if (confirm('Vuoi uscire? Per rientrare ti serviranno di nuovo email e codice.')) return ACTIONS.logout() },
   logout: async () => {
     const vault = state.vault === 'ok'
     if (vault && !confirm('Per rientrare ti servirà il codice di recupero. Se non l’hai salvato, tocca Annulla e copialo da Opzioni → Profilo → Modalità riservata. Uscire adesso?')) return
