@@ -1,5 +1,5 @@
 // Guida pubblica: nessun dato personale. Il token non passa mai da qui, si copia solo dall'app.
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612221152'
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612221159'
 
 const HELP = 'hello@giampaolozirone.com'
 const RPC = SUPABASE_URL + '/rest/v1/rpc/'

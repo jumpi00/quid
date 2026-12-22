@@ -1,8 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221152'
-import { createApi } from './api.js?v=202612221152'
-import { createDemoApi } from './demo.js?v=202612221152'
-import { ico, sprite } from './icone.js?v=202612221152'
-import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221152'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221159'
+import { createApi } from './api.js?v=202612221159'
+import { createDemoApi } from './demo.js?v=202612221159'
+import { ico, sprite } from './icone.js?v=202612221159'
+import { CHARTS, chosen, choose, carousel, mount, cards, mountCards } from './grafici.js?v=202612221159'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -604,7 +604,7 @@ function gate (html, { icon = '', back = '', small = false } = {}) {
   renderTurn++
   paint(true)
   $app.className = 'login'
-  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221152" alt="Quid">`
+  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221159" alt="Quid">`
   $app.innerHTML = `<div class="gate"><div class="gate-top ${small ? 'small' : ''}">${back ? `<button type="button" class="round back" ${back}>${ico('chevron-left')}</button>` : ''}<div class="gate-ring">${small ? '' : ring()}${mid}</div></div><div class="gate-sheet">${html}</div></div>`
   scrollTo(0, 0)
 }
@@ -642,6 +642,7 @@ async function render () {
   $app.querySelector('.demo') ? $app.querySelector('.demo').after(v) : $app.prepend(v)
   v.querySelectorAll('.bar i').forEach(i => { i.style.width = i.dataset.pct + '%' })
   if (home) guard(() => mount(v))
+  if (view === 'report' || view === 'categoria') guard(() => mountCards(v.querySelector('#charts')))
   if (home && state.query) guard(runSearch)
   if (view === 'notifiche') guard(renderPushBox)
   updateSelBar()
@@ -771,6 +772,18 @@ function barsHtml (six) {
 const versus = (d, now, prev) => { const diff = now - prev; return `<em>${Math.abs(diff) >= 0.005 ? `${money(Math.abs(diff))} ${diff > 0 ? 'in più' : 'in meno'} rispetto` : 'Come'} ${d.isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(d.prevName)}</em>` }
 const average = (list) => list.length ? `<p class="info-line">Media ${list.length === 1 ? 'del mese' : `dei ${list.length} mesi`} prima: ${money(list.reduce((s, x) => s + x.spent, 0) / list.length)}</p>` : ''
 
+// spese divise per metodo di pagamento, dal più usato
+const payGroups = (list) => {
+  const mp = new Map()
+  list.forEach(t => { const tag = payTag(t); const m = methodOf(t); const x = mp.get(tag) || { tag, cls: m ? 'm-' + methodColor(m) : 'm-grigio', v: 0, n: 0 }; x.v += Number(t.amount); x.n++; mp.set(tag, x) })
+  return [...mp.values()].sort((a, b) => b.v - a.v)
+}
+let chartArea = null // dati dei grafici in pagina: cambiare scheda non ricarica niente
+function chartBox (tabs, d) {
+  chartArea = { tabs, d: { ...d, nameOf: (id) => id ? catName(id) : 'Da categorizzare' }, opt: { month: state.month, money, esc, toast: (m) => toast(m, 'info'), pay: payGroups } }
+  return `<div class="section-head"><h3>Grafici</h3></div>${cards(tabs, state.chartTab, chartArea.d, chartArea.opt)}`
+}
+
 const VIEWS = {
   async mese (v) {
     const d = await monthData()
@@ -834,6 +847,7 @@ const VIEWS = {
       </div>
       ${d.saving ? `<span class="compare">Risparmio medio (${count(d.saving.n, 'mese', 'mesi')}): ${signed(d.saving.avg)}</span>` : ''}
       ${!d.income ? '<p class="info-line">Aggiungi le entrate, per esempio lo stipendio, con + → Entrata: qui vedrai rimasto e risparmio.</p>' : ''}
+      ${d.months.some(x => x.spent || x.income) ? chartBox(['mese', 'categorie', 'soldi', 'abitudini'], d) : ''}
       <div class="section-head"><h3>Per categoria</h3>${d.prevTotal ? `<span class="val">${d.isCurrent ? 'Stesso periodo di' : 'Rispetto a'} ${esc(d.prevName)}</span>` : ''}</div>
       ${d.rows.some(r => r.spent || r.prev) ? `<div class="group">${d.rows.filter(r => r.spent || r.prev).map(r => `
         <button class="row-btn cat-row" ${r.id ? `data-act="cat" data-id="${r.id}"` : 'data-nav="inbox"'}>
@@ -868,6 +882,7 @@ const VIEWS = {
         ${average(months.slice(0, 6).filter(x => x.spent > 0))}
       </div>
       <div class="group gap-top"><button class="row-btn cat-row ${budget && total > budget ? 'over' : ''}" data-act="edit-cat" data-id="${state.catId}"><span class="disc">${ico(catIcon(c))}</span><span class="grow">${budget ? `<span class="two-l"><span>Budget</span><span class="amt">${money(budget)}</span></span><span class="bar"><i data-pct="${Math.min(100, Math.round(total / budget * 100))}"></i></span><small class="${total > budget ? 'late' : ''}">${total > budget ? `${money(total - budget)} oltre il budget` : `${money(budget - total)} rimasti`}</small>` : 'Nessun budget<small>Tocca per aggiungerlo</small>'}</span>${chev()}</button></div>
+      ${total ? chartBox(['mese', 'abitudini'], { ...d, range: mine, tx: list, months, total, prevTotal: prev }) : ''}
       ${shops.length ? `<h3>Dove spendi di più</h3>${groupBox(shops.slice(0, 5).map(merchantRow))}` : ''}
       ${!list.length ? '<p class="empty gap-top">Nessuna spesa in questo mese.</p>' : state.catAll ? `<h3>${count(list.length, 'spesa', 'spese')}</h3>${list.map(t => txRow(t, false, true)).join('')}` : `<div class="stack"><button data-act="cat-all">${list.length === 1 ? 'Vedi la spesa' : `Vedi tutte le ${list.length} spese`}</button></div>`}`
   },
@@ -2074,6 +2089,12 @@ const ACTIONS = {
   tx: (id) => openDetail(id),
   why: (k) => ask(WHY[k]),
   cat: (id) => { state.catId = id; state.catAll = false; state.view = 'categoria'; render(); window.scrollTo(0, 0) },
+  'charts-tab': (id) => {
+    state.chartTab = id
+    document.getElementById('charts').outerHTML = cards(chartArea.tabs, id, chartArea.d, chartArea.opt)
+    document.querySelector(`#charts [data-id="${id}"]`).focus({ preventScroll: true, focusVisible: false })
+    return mountCards(document.getElementById('charts'))
+  },
   'cat-all': () => { state.catAll = true; render() },
   edit: (id) => openTx(state.tx.get(id), 'edit'),
   'edit-pending': (id) => openTx(state.tx.get(id), 'confirm'),
