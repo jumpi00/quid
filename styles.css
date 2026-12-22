@@ -181,7 +181,9 @@ input.sw:checked::after { transform: translateX(18px); }
 .hero-top .round .i { width: 22px; height: 22px; }
 .month-pill { min-height: 36px; padding: 8px 14px; font-size: 12px; font-weight: 500; }
 .month-pill::first-letter { text-transform: uppercase; }
-.slides { display: flex; margin: 14px -16px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y; }
+/* --alto: altezza del grafico, uguale per tutti */
+.hero { --alto: 208px; }
+.slides { display: flex; margin: 24px -16px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y; }
 .slides::-webkit-scrollbar { display: none; }
 .slides:focus-visible { outline-offset: -3px; }
 .slide { flex: 0 0 100%; min-width: 0; padding: 0 16px; scroll-snap-align: start; scroll-snap-stop: always; }
@@ -194,11 +196,11 @@ input.sw:checked::after { transform: translateX(18px); }
 .keys .key.k1::before { background: var(--g4); }
 .keys .key.ln::before { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2.5px solid var(--g2); }
 .keys .key.ln.k1::before { border-top: 2px dashed var(--testo-2); }
-.plot { position: relative; height: 136px; display: grid; place-items: center; }
+.plot { position: relative; height: calc(var(--alto) - 24px); display: grid; place-items: center; }
 .plot p { margin: 0; font-size: 12px; color: var(--testo-2); }
 .plot canvas { position: absolute; inset: 0; touch-action: pan-x pan-y; }
 /* treemap: le larghezze e le altezze le dà flex-grow, uguale all'importo */
-.tree { display: flex; gap: 4px; height: 160px; padding: 0 4px; }
+.tree { display: flex; gap: 4px; height: var(--alto); padding: 0 4px; }
 .tree.none { align-items: center; justify-content: center; }
 .tree p { margin: 0; font-size: 12px; color: var(--testo-2); }
 .tree > div { flex: 1 1 0; min-width: 88px; display: flex; flex-direction: column; gap: 4px; }
@@ -217,15 +219,15 @@ input.sw:checked::after { transform: translateX(18px); }
 .dots [aria-current]::after { width: 18px; opacity: 1; }
 .chart-line .check { flex: 1; min-width: 0; margin: 0; }
 .chart-line .round:disabled { opacity: .35; }
-.donut { display: grid; grid-template-columns: 1fr 160px 1fr; align-items: center; margin-top: 14px; min-height: 160px; }
-.donut-ring { position: relative; width: 160px; height: 160px; }
-.donut-ring svg { display: block; width: 160px; height: 160px; }
+.donut { display: grid; grid-template-columns: 1fr var(--alto) 1fr; align-items: center; margin-top: 24px; min-height: var(--alto); }
+.donut-ring { position: relative; width: var(--alto); height: var(--alto); }
+.donut-ring svg { display: block; width: 100%; height: 100%; }
 .donut-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .donut-mid span { font-size: 12px; font-weight: 500; color: var(--testo-2); }
-.donut-mid strong { font-size: 20px; line-height: 1.25; white-space: nowrap; }
+.donut-mid strong { font-size: 24px; line-height: 1.25; white-space: nowrap; }
 .donut-mid strong small { font-size: 12px; font-weight: 600; color: var(--testo-2); }
-.donut-mid strong.long { font-size: 16px; }
-.donut-mid strong.xlong { font-size: 14px; }
+.donut-mid strong.long { font-size: 20px; }
+.donut-mid strong.xlong { font-size: 16px; }
 .leg { display: flex; flex-direction: column; gap: 12px; }
 .leg.r { align-items: flex-start; padding-left: 14px; }
 .leg.l { flex-direction: column-reverse; align-items: flex-end; padding-right: 14px; }
@@ -486,9 +488,11 @@ a.row-btn { text-decoration: none; }
 .cut { display: block; }
 .f.inline { padding: 6px 8px 6px 14px; }
 .card .actions .quiet { background: none; color: var(--rosso); min-height: 32px; padding: 4px; font-weight: 500; flex-basis: 100%; }
+@media (max-width: 385px) { .hero { --alto: 192px; } .leg.r { padding-left: 6px; } .leg.l { padding-right: 6px; } }
 @media (max-width: 350px) {
   .leg.r { padding-left: 4px; } .leg.l { padding-right: 4px; }
-  .hero { padding-left: 10px; padding-right: 10px; }
+  .hero { --alto: 172px; padding-left: 10px; padding-right: 10px; }
+  .donut-mid strong { font-size: 20px; } .donut-mid strong.long { font-size: 16px; } .donut-mid strong.xlong { font-size: 14px; }
   .slide-top { font-size: 13px; gap: 8px; } .keys { gap: 8px; font-size: 11px; } .keys .key.ln::before { width: 10px; }
   .slides { margin-left: -10px; margin-right: -10px; } .slide { padding: 0 10px; }
   .nav-items { padding: 0 2px; } .nav-items button { font-size: 10px; }
@@ -503,10 +507,11 @@ form[data-kind="income"] .only-expense { display: none; }
 .pay-line .pay { flex: 0 1 auto; }
 
 /* ---------------------------------------------------------------- modulo della spesa */
-.pay-with select { min-height: 24px; }
 .change { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 10px 0 14px; border: 1.5px solid var(--bordo); border-radius: 9999px; font-size: 12px; font-weight: 500; color: var(--testo-2); pointer-events: none; }
 .pay-with { position: relative; }
-.pay-with select { position: static; width: 100%; margin: 0; padding: 0; }
+/* la scelta del telefono copre tutto il riquadro */
+.pay-with select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; }
+.pay-name { display: block; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nice input { color: transparent; caret-color: transparent; }
 .nice input::-webkit-datetime-edit { opacity: 0; }
 .nice input::-webkit-date-and-time-value { color: transparent; }

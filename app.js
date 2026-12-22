@@ -1,8 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221127'
-import { createApi } from './api.js?v=202612221127'
-import { createDemoApi } from './demo.js?v=202612221127'
-import { ico, sprite } from './icone.js?v=202612221127'
-import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221127'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221152'
+import { createApi } from './api.js?v=202612221152'
+import { createDemoApi } from './demo.js?v=202612221152'
+import { ico, sprite } from './icone.js?v=202612221152'
+import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221152'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -168,9 +168,17 @@ const catPick = (selected, attrs) => {
 document.addEventListener('change', (e) => {
   const name = e.target.selectedOptions?.[0]?.dataset.ico
   if (name) e.target.closest('.pick, .cover')?.querySelector('use')?.setAttribute('href', '#i-' + name)
-  if (e.target.name === 'method') { const f = e.target.closest('.pay-with'); if (f) f.className = f.className.replace(/m-\w+/, 'm-' + e.target.selectedOptions[0].dataset.color) }
+  if (e.target.name === 'method') { const f = e.target.closest('.pay-with'); if (f) f.className = f.className.replace(/m-\w+/, 'm-' + e.target.selectedOptions[0].dataset.color); f?.querySelector('.pay-name')?.replaceChildren(e.target.selectedOptions[0].textContent) }
   if (e.target.name === 'currency') e.target.closest('.pick').querySelector('span').textContent = curLabel(e.target.value)
   if (e.target.matches('.nice input')) e.target.nextElementSibling.textContent = niceDate(e.target.value)
+})
+// tutto il riquadro di un campo è toccabile, non solo il testo
+document.addEventListener('click', (e) => {
+  if (!e.target.matches('.f, .f > .grow, .f > label, .f .grow > label')) return
+  const el = e.target.closest('.f').querySelector('input:not([type=checkbox]):not([type=radio]), textarea, select')
+  if (!el || el.disabled) return
+  el.focus()
+  if (el.matches('select, [type=date]')) try { el.showPicker() } catch { /* il telefono apre la scelta solo toccando il campo */ }
 })
 // chiave di raggruppamento: la scheda, oppure il nome così come arriva dalla carta
 const merchantKey = (text) => { const m = merchantOf(text); return m ? 'm:' + m.id : 'n:' + normMerchant(text) }
@@ -596,7 +604,7 @@ function gate (html, { icon = '', back = '', small = false } = {}) {
   renderTurn++
   paint(true)
   $app.className = 'login'
-  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221127" alt="Quid">`
+  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221152" alt="Quid">`
   $app.innerHTML = `<div class="gate"><div class="gate-top ${small ? 'small' : ''}">${back ? `<button type="button" class="round back" ${back}>${ico('chevron-left')}</button>` : ''}<div class="gate-ring">${small ? '' : ring()}${mid}</div></div><div class="gate-sheet">${html}</div></div>`
   scrollTo(0, 0)
 }
@@ -1293,7 +1301,7 @@ function readAmount (fd, field = 'amount') {
 const methodField = (selected) => {
   const list = state.methods.filter(m => !m.archived || m.id === selected)
   const m = state.methods.find(x => x.id === selected)
-  return `<div class="f f-row cover pay-with only-expense m-${m ? methodColor(m) : 'none'}"><span class="disc">${ico(methodIcon(m))}</span><div class="grow"><label for="method">Pagato con</label>
+  return `<div class="f f-row cover pay-with only-expense m-${m ? methodColor(m) : 'none'}"><span class="disc">${ico(methodIcon(m))}</span><div class="grow"><label for="method">Pagato con</label><strong class="pay-name" aria-hidden="true">${esc(m?.name || 'Non indicato')}</strong>
     <select id="method" name="method"><option value="" data-ico="credit-card" data-color="none">Non indicato</option>${list.map(m => `<option value="${m.id}" data-ico="${methodIcon(m)}" data-color="${methodColor(m)}" ${m.id === selected ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div><span class="change" aria-hidden="true">Cambia${ico('chevron-right', 's')}</span></div>`
 }
 
@@ -1309,13 +1317,13 @@ function openTx (t, mode, newKind = 'expense', back = null) {
   const title = { new: kind === 'income' ? 'Nuova entrata' : 'Nuova spesa', edit: kind === 'income' ? 'Modifica entrata' : 'Modifica spesa', confirm: 'Conferma spesa' }[mode]
   const s = openSheet(`<form data-kind="${kind}">
     ${head(title, mode !== 'confirm' ? pick('name="kind" aria-label="Tipo"', `<option value="expense" ${kind === 'expense' ? 'selected' : ''}>Spesa</option><option value="income" ${kind === 'income' ? 'selected' : ''}>Entrata</option>`, '', 'kind') : '')}
-    ${state.methods.length ? methodField(t ? methodOf(t)?.id : lastMethod()) : ''}
     ${amountField(t?.orig_amount ?? t?.amount, `<div class="pick code"><span>${esc(curLabel(t?.orig_currency || state.currency))}</span><select name="currency" aria-label="Valuta">${curOptions(t?.orig_currency || state.currency)}</select>${ico('chevron-down', 's')}</div>`, mode === 'new')}
     <div id="conv" ${t?.orig_currency ? '' : 'hidden'}>
       <div class="f"><label for="converted">Valore in ${esc(state.currency)}</label>
       <input id="converted" name="converted" inputmode="none" data-keypad autocomplete="off" value="${esc(t?.orig_currency ? amountInput(t.amount) : '')}"></div>
       <p class="muted hint after" id="rate-info">È la cifra che conta nei totali. Se la banca ha addebitato un altro importo, scrivilo qui.</p>
     </div>
+    ${state.methods.length ? methodField(t ? methodOf(t)?.id : lastMethod()) : ''}
     <div class="f"><label for="merchant">${merchantLabel(kind)}</label>
     <input id="merchant" name="merchant" maxlength="120" autocomplete="off" value="${esc(t?.merchant)}" placeholder="${merchantHint(kind)}"></div>
     ${dateField('Data', t?.occurred_on || todayIso())}
