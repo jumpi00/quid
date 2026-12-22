@@ -1,7 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221054'
-import { createApi } from './api.js?v=202612221054'
-import { createDemoApi } from './demo.js?v=202612221054'
-import { ico, sprite } from './icone.js?v=202612221054'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221101'
+import { createApi } from './api.js?v=202612221101'
+import { createDemoApi } from './demo.js?v=202612221101'
+import { ico, sprite } from './icone.js?v=202612221101'
+import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221101'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -489,7 +490,7 @@ function gate (html) {
   renderTurn++
   paint(false)
   $app.className = ''
-  $app.innerHTML = `<div class="gate"><img class="logo" src="icons/logo.svg?v=202612221054" alt="Quid">${html}</div>`
+  $app.innerHTML = `<div class="gate"><img class="logo" src="icons/logo.svg?v=202612221101" alt="Quid">${html}</div>`
 }
 
 const navBar = () => {
@@ -517,6 +518,7 @@ async function render () {
     ${picking ? '<div class="selbar"><button class="danger" data-act="sel-delete" disabled>Seleziona le spese</button></div>' : isTab(view) ? navBar() : ''}`
   $app.querySelector('.demo') ? $app.querySelector('.demo').after(v) : $app.prepend(v)
   v.querySelectorAll('.bar i').forEach(i => { i.style.width = i.dataset.pct + '%' })
+  if (home) guard(() => mount(v))
   if (home && state.query) guard(runSearch)
   if (view === 'notifiche') guard(renderPushBox)
   updateSelBar()
@@ -581,7 +583,7 @@ async function monthData () {
   // budget: quelli per categoria; se non ce ne sono, le entrate del mese (es. lo stipendio)
   const budgetTotal = activeCats().reduce((s, c) => s + (Number(c.budget) || 0), 0)
   return {
-    monthAll, tx, income, months, rows, isCurrent,
+    range, monthAll, tx, income, months, rows, isCurrent,
     total: sum(tx), prevTotal: sum(prev),
     saving: past.length ? { avg: past.reduce((s, v) => s + v, 0) / past.length, n: past.length } : null,
     budget: budgetTotal ? { v: budgetTotal, label: 'Budget' } : income ? { v: income, label: 'Budget (entrate)' } : null,
@@ -645,7 +647,7 @@ const VIEWS = {
           ${monthPill()}
           <button class="round ${pending ? 'dot-red' : ''}" data-nav="inbox" aria-label="Conferme${pending ? ': ' + count(pending, 'spesa', 'spese') : ''}">${ico('bell')}</button>
         </div>
-        ${donut(d)}
+        ${carousel(chosen(isDemo), d, { month: state.month, money, esc, donut: donut(d) })}
       </div>
       <div class="sheet-up">
         <div class="search"><input id="q" type="search" placeholder="Cerca in tutte le spese" aria-label="Cerca in tutte le spese" autocomplete="off" enterkeyhint="search" value="${esc(state.query)}">${ico('search')}</div>
@@ -788,6 +790,8 @@ const VIEWS = {
         ${row('data-nav="valuta"', 'coins', 'Valuta predefinita', '', state.currency)}
         ${row('data-nav="metodi"', 'credit-card', 'Metodi di pagamento', 'Carte, conti e contanti', activeMethods().length)}
       </div>
+      <h3>Home</h3>
+      <div class="group">${row('data-nav="grafici"', 'square-chart-gantt', 'Grafici', chosen(isDemo).map(k => CHARTS[k].name).join(', '), chosen(isDemo).length)}</div>
       <h3>Esercenti</h3>
       <div class="group">
         ${row('data-act="merchants"', 'store', 'Tutti gli esercenti', 'Una scheda per ogni negozio', state.merchants.length)}
@@ -802,6 +806,19 @@ const VIEWS = {
       <h3>App</h3>
       <div class="group"><a class="row-btn" href="mailto:hello@giampaolozirone.com?subject=Quid%20troubleshooting%20help"><span class="disc">${ico('message-circle')}</span><span class="grow">Aiuto<small>Scrivici se qualcosa non va</small></span>${chev()}</a></div>
       <p class="muted version">Versione ${esc(VERSION)}</p>`
+  },
+
+  async grafici (v) {
+    const on = chosen(isDemo)
+    const line = (k) => { const c = CHARTS[k]; const i = on.indexOf(k); return `<div class="line chart-line"><label class="check"><input class="sw" type="checkbox" data-chart-sw="${k}" ${i >= 0 ? 'checked' : ''}><span class="disc">${c.icon}</span><span class="grow">${esc(c.name)}<small>${esc(c.sub)}</small></span></label>${on.length > 1 && i >= 0 ? `<button class="round" data-act="chart-up" data-id="${k}" aria-label="Sposta su: ${esc(c.name)}" ${i ? '' : 'disabled'}>${ico('chevron-up')}</button>` : ''}</div>` }
+    const off = Object.keys(CHARTS).filter(k => !on.includes(k))
+    v.innerHTML = `
+      ${pageTop('Grafici', backTo('impostazioni'))}
+      <p class="muted">Scegli cosa vedere in cima alla Home. Se ne attivi più di uno, scorri di lato per passare da uno all’altro.</p>
+      <h3>In Home</h3>
+      <div class="group">${on.map(line).join('')}</div>
+      ${off.length ? `<h3>Da aggiungere</h3><div class="group">${off.map(line).join('')}</div>` : ''}
+      <p class="hint muted">La scelta vale solo su questo dispositivo.</p>`
   },
 
   async account (v) {
@@ -1748,6 +1765,7 @@ async function exportCsv () {
 // ---------------------------------------------------------------- azioni
 
 const ACTIONS = {
+  'chart-up' (id) { const l = chosen(isDemo); const i = l.indexOf(id); if (i < 1) return; [l[i - 1], l[i]] = [l[i], l[i - 1]]; choose(l, isDemo); render() },
   add: () => toggleAdd(),
   'add-close': () => toggleAdd(false),
   'new-tx': (kind) => { toggleAdd(false); openTx(null, 'new', kind) },
@@ -1900,6 +1918,13 @@ $app.addEventListener('change', (e) => {
     // l'interruttore cambia davvero solo a operazione finita
     e.target.checked = !e.target.checked
     guard(ACTIONS[e.target.checked ? 'vault-off' : 'vault-on'])
+    return
+  }
+  const ch = e.target.dataset?.chartSw
+  if (ch) {
+    const list = chosen(isDemo)
+    if (!e.target.checked && list.length === 1) { e.target.checked = true; toast('Serve almeno un grafico in Home'); return }
+    guard(() => { choose(e.target.checked ? [...list, ch] : list.filter(k => k !== ch), isDemo); render() })
     return
   }
   if (e.target.id === 'base-currency') { guard(() => changeCurrency(e.target)); return }

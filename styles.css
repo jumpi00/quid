@@ -92,7 +92,7 @@ button.primary { background: var(--primario); color: var(--sfondo); --taglio: va
 button.primary:active { background: var(--testo); }
 button.danger { background: var(--rosso-fondo); color: var(--rosso); }
 button.link { background: none; padding: 0; min-height: 32px; color: var(--primario); }
-button.outline { background: var(--sfondo); border: 1.5px solid var(--spento-2); color: var(--testo-2); font-weight: 500; font-size: 12px; min-height: 32px; padding: 6px 12px; gap: 6px; }
+button.outline { background: var(--sfondo); border: 1.5px solid var(--spento-2); color: var(--testo-2); font-weight: 500; font-size: 14px; min-height: 38px; padding: 8px 14px; gap: 6px; }
 button:disabled { background: var(--grigio-200); color: var(--spento); cursor: default; }
 .round { width: 44px; height: 44px; padding: 0; flex: none; }
 button.back { background: none; border: 2px solid var(--testo); }
@@ -180,6 +180,28 @@ input.sw:checked::after { transform: translateX(18px); }
 .hero-top .round .i { width: 22px; height: 22px; }
 .month-pill { min-height: 36px; padding: 8px 14px; font-size: 12px; font-weight: 500; }
 .month-pill::first-letter { text-transform: uppercase; }
+.slides { display: flex; margin: 14px -16px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y; }
+.slides::-webkit-scrollbar { display: none; }
+.slides:focus-visible { outline-offset: -3px; }
+.slide { flex: 0 0 100%; min-width: 0; padding: 0 16px; scroll-snap-align: start; scroll-snap-stop: always; }
+.slide .donut { margin-top: 0; }
+.slide-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 24px; padding: 0 4px; font-size: 14px; white-space: nowrap; }
+.keys { display: flex; gap: 12px; font-size: 12px; font-weight: 500; color: var(--testo); }
+.key { display: inline-flex; align-items: center; gap: 5px; }
+.key::first-letter { text-transform: uppercase; }
+.key::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--g2); }
+.key.k1::before { background: var(--g4); }
+.key.ln::before { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2.5px solid var(--g2); }
+.key.ln.k1::before { border-top: 2px dashed var(--testo-2); }
+.plot { position: relative; height: 136px; display: grid; place-items: center; }
+.plot p { margin: 0; font-size: 12px; color: var(--testo-2); }
+.plot canvas { position: absolute; inset: 0; touch-action: pan-x pan-y; }
+.dots { display: flex; justify-content: center; margin: 6px 0 -18px; }
+.dots button { min-height: 0; width: 24px; height: 24px; padding: 0; background: none; display: grid; place-items: center; }
+.dots button::after { content: ""; width: 8px; height: 8px; border-radius: 4px; background: var(--primario); opacity: .3; transition: width .15s; }
+.dots [aria-current]::after { width: 18px; opacity: 1; }
+.chart-line .check { flex: 1; min-width: 0; margin: 0; }
+.chart-line .round:disabled { opacity: .35; }
 .donut { display: grid; grid-template-columns: 1fr 160px 1fr; align-items: center; margin-top: 14px; min-height: 160px; }
 .donut-ring { position: relative; width: 160px; height: 160px; }
 .donut-ring svg { display: block; width: 160px; height: 160px; }
@@ -402,5 +424,8 @@ a.row-btn { text-decoration: none; }
 @media (max-width: 350px) {
   .leg.r { padding-left: 4px; } .leg.l { padding-right: 4px; }
   .hero { padding-left: 10px; padding-right: 10px; }
+  .slide-top { font-size: 13px; gap: 8px; } .keys { gap: 8px; font-size: 11px; } .key.ln::before { width: 10px; }
+  .slides { margin-left: -10px; margin-right: -10px; } .slide { padding: 0 10px; }
   .nav-items { padding: 0 2px; } .nav-items button { font-size: 10px; }
 }
+.section-head h3 { font-size: 18px; }
