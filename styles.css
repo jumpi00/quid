@@ -686,3 +686,24 @@ img.face { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit
 .nav-items button { font-size: 14px; gap: 4px; }
 @media (max-width: 385px) { .nav-items button { font-size: 13px; } }
 @media (max-width: 350px) { .nav-items button { font-size: 12px; } }
+
+/* ---- segnalazioni */
+.kinds { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+.kinds legend { padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.kinds label { position: relative; cursor: pointer; }
+.kinds input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.kinds span { display: grid; place-items: center; min-height: 44px; height: 100%; padding: 8px; border: 1.5px solid var(--grigio-300); border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--testo); text-align: center; }
+.kinds :checked + span { border-color: var(--primario); background: var(--tenue); color: var(--primario); }
+.kinds :focus-visible + span { outline: 2px solid var(--primario); outline-offset: 2px; }
+.tagsel { position: relative; padding-right: 44px; }
+.tagsel > .i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.tagsel select { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+.tagsel .off { display: inline-block; min-height: 25px; font-size: 16px; color: var(--spento); }
+.tagsel .tag, .f > div > .tag { padding: 4px 10px; }
+.req .tag { flex: none; }
+.req .reply { color: var(--testo); }
+.tag.st.wait { background: var(--giallo-fondo); --taglio: var(--giallo-fondo); color: var(--testo); }
+.tag.st.yes { background: var(--verde-fondo); --taglio: var(--verde-fondo); color: var(--verde); }
+.tag.st.no { background: var(--rosso-fondo); --taglio: var(--rosso-fondo); color: var(--rosso); }
+.badge { flex: none; min-width: 24px; padding: 2px 7px; border-radius: 9999px; background: var(--rosso-pieno); color: #fff; font-size: 12px; font-weight: 600; text-align: center; }
+a.row-btn { text-decoration: none; }

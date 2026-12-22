@@ -1,0 +1,27 @@
+/* Pannello admin: stesse variabili e stessi componenti dell'app, più largo */
+#app { max-width: 800px; padding-top: calc(env(safe-area-inset-top) + 20px); }
+.bar-top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.bar-top img { width: 40px; height: 40px; border-radius: 12px; display: block; }
+.bar-top h1 { flex: 1; min-width: 0; }
+.bar-top a { display: inline-flex; align-items: center; min-height: 38px; padding: 8px 14px; border: 1.5px solid var(--spento-2); border-radius: 9999px; color: var(--testo-2); font-weight: 500; text-decoration: none; }
+.seg { margin: 0 0 20px; padding: 0; }
+.seg button { gap: 6px; min-height: 44px; }
+.seg .badge { min-width: 20px; padding: 0 6px; }
+.section-head h2 { font-size: 18px; }
+.quote { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--testo); }
+.off-row { opacity: .6; }
+.info { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--superficie); font-size: 14px; }
+.info p { margin: 0; } .info p + p { margin-top: 6px; }
+.login-box { max-width: 420px; margin: 8vh auto 0; }
+.login-box img { width: 72px; height: 72px; border-radius: 20px; display: block; margin: 0 auto 20px; }
+.login-box h1 { text-align: center; font-size: 24px; margin-bottom: 8px; }
+.login-box > form > p { text-align: center; }
+.login-box .stack button { min-height: 48px; }
+.login-box .code { font-size: 24px; letter-spacing: 6px; text-align: center; min-height: 40px; }
+@media (min-width: 700px) {
+  #sheet { height: fit-content; max-height: 90dvh; width: 560px; margin: auto; border-radius: 24px; overflow: auto; }
+  #sheet > form { min-height: 0; }
+  #sheet .sheet-foot { padding-bottom: 20px; margin-top: 8px; }
+  .icons { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+}
+.login-box .go { display: grid; place-items: center; min-height: 48px; border-radius: 9999px; background: var(--primario); color: var(--sfondo); font-weight: 600; text-decoration: none; }

@@ -59,6 +59,22 @@ export function createDemoApi (getKey) {
     t(1, 650, 'Affitto', 'Casa', { source: 'recurring', status: 'pending', recurring_id: rec[0].id })
   ]
   const tokens = []
+  const look = { Spesa: ['grocery', 'verde'], 'Ristoranti e bar': ['restaurant', 'arancio'], Trasporti: ['transport', 'lilla'], Casa: ['home', 'marrone'], Bollette: ['utilities', 'giallo'], Abbonamenti: ['subscription', 'viola'], Salute: ['health', 'turchese'], Shopping: ['shopping', 'rosa'], Svago: ['leisure', 'lime'], Viaggi: ['travel', 'azzurro'], Regali: ['gift', 'corallo'], Altro: ['other', 'grigio'] }
+  const common = [...names.map((n, i) => ({ id: uid(), base: n, name: n, icon: look[n][0], color: look[n][1], position: i + 1, starter: true, active: true })),
+    { id: uid(), base: 'Bar', name: 'Bar', icon: 'bar', color: 'crema', position: 13, starter: false, active: true }]
+  const s = (days, kind, o) => ({ id: uid(), kind, merchant: null, category: null, target: null, icon: null, note: null, status: 'pending', reply: null, created_at: new Date(Date.now() - days * 864e5).toISOString(), ...o })
+  const requests = [
+    s(0, 'category', { merchant: 'Bar Centrale', category: 'Ristoranti e bar', target: 'Bar' }),
+    s(10, 'missing', { target: 'Parcheggi', icon: 'travel', status: 'accepted' }),
+    s(19, 'icon', { category: 'Altro', icon: 'tag', status: 'declined', reply: 'Stiamo ridisegnando tutte le icone' })
+  ]
+  const others = [
+    s(1, 'missing', { target: 'Animali', icon: 'health', note: 'Veterinario e crocchette finiscono sempre in Altro' }),
+    s(2, 'name', { category: 'Bollette', target: 'Bollette e utenze' }),
+    s(3, 'icon', { category: 'Regali', icon: 'coins' }),
+    s(3, 'category', { merchant: 'ESSELUNGA VIALE PIAVE 1234', category: 'Spesa', target: 'Shopping', note: 'Compro solo vestiti' })
+  ]
+  const inUse = (name, id) => common.some(c => c.id !== id && [c.name, c.base].some(n => n.toLowerCase() === name.toLowerCase()))
   const profile = { name: null, avatar: null, initials: 'blu', cat_style: 'blu' }
   // ?demo&nuovo = primo accesso di un utente nuovo
   let fresh = new URLSearchParams(location.search).has('nuovo')
@@ -90,6 +106,39 @@ export function createDemoApi (getKey) {
       else tx.push({ ...t(0, 0, ''), source: 'manual', card: '', needs_review: false, ...x, id: uid() })
     },
     confirmTx: async (id, patch = {}) => Object.assign(tx.find(y => y.id === id), patch, { status: 'confirmed', needs_review: false }),
+    commonCategories: async () => clone(common),
+    suggestions: async () => { await wait(); return clone(requests) },
+    sendSuggestion: async (x) => {
+      await wait()
+      if (x.kind === 'missing' && inUse(x.target)) throw new Error('Questa categoria c’è già: la trovi in Categorie e budget')
+      requests.unshift(s(0, x.kind, x))
+    },
+    adminPending: async () => [...requests, ...others].filter(x => x.status === 'pending').length,
+    adminSuggestions: async () => clone([...requests, ...others].map(x => ({ ...x, card: x.kind === 'category' ? merchantOf(x.merchant)?.id || null : null })).sort((a, b) => (b.status === 'pending') - (a.status === 'pending') || b.created_at.localeCompare(a.created_at))),
+    async adminReview (id, accept, r = {}) {
+      const x = [...requests, ...others].find(y => y.id === id)
+      if (accept && x.kind === 'category') {
+        const m = merchantOf(x.merchant)
+        if (m) m.category = r.category; else await this.adminSaveMerchant({ name: r.name, aliases: [r.alias], category: r.category })
+      } else if (accept && x.kind === 'missing') await this.adminSaveCategory({ name: r.name, icon: r.icon, color: r.color, starter: false, active: true })
+      else if (accept) { const c = common.find(y => y.base === x.category); await this.adminSaveCategory({ ...c, ...(x.kind === 'name' ? { name: r.name } : { icon: r.icon }) }) }
+      Object.assign(x, { status: accept ? 'accepted' : 'declined', reply: r.reply || null })
+    },
+    adminSaveCategory: async (c) => {
+      await wait()
+      if (inUse(c.name, c.id)) throw new Error('C’è già una categoria con questo nome')
+      if (c.id) Object.assign(common.find(x => x.id === c.id), c)
+      else common.push({ ...c, id: uid(), base: c.name, position: common.length + 1 })
+    },
+    adminSaveMerchant: async (m) => {
+      await wait()
+      const list = m.aliases.map(label => ({ label, pattern: norm(label) })).filter(a => a.pattern)
+      for (const a of list) { const o = merchants.find(x => x.id !== m.id && x.aliases.some(b => b.pattern === a.pattern)); if (o) throw new Error(`"${a.label}" è già nella scheda ${o.name}`) }
+      if (!list.length) throw new Error('Aggiungi almeno un nome con cui compare sulla carta')
+      let row = merchants.find(x => x.id === m.id)
+      if (!row) merchants.push(row = { id: uid() })
+      Object.assign(row, { name: m.name, category: m.category || null, logo: m.logo || null, aliases: list })
+    },
     profile: async () => clone(profile),
     saveProfile: async (p) => { await wait(); Object.assign(profile, p) },
     currency: async () => currency,

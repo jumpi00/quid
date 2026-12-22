@@ -32,6 +32,33 @@ export function createApi (sb, url) {
     saveProfile: async (p) => ok(await sb.from('profiles')
       .upsert(pick(p, ['name', 'avatar', 'initials', 'cat_style']), { onConflict: 'user_id' })),
 
+    // elenco comune delle categorie e segnalazioni
+    commonCategories: async () => ok(await sb.from('common_categories').select('*').order('position').order('name')),
+    suggestions: async () => ok(await sb.from('suggestions').select('id,kind,merchant,category,target,icon,status,reply,created_at').order('created_at', { ascending: false }).limit(200)),
+    sendSuggestion: async (s) => ok(await sb.rpc('send_suggestion', {
+      p_kind: s.kind, p_merchant: s.merchant, p_category: s.category, p_target: s.target, p_icon: s.icon, p_note: s.note
+    })),
+
+    // solo admin: il database ricontrolla ogni volta
+    adminPending: async () => ok(await sb.rpc('admin_pending')),
+    adminSuggestions: async () => ok(await sb.rpc('admin_suggestions')),
+    adminReview: async (id, accept, r = {}) => ok(await sb.rpc('admin_review', {
+      p_id: id, p_accept: accept, p_reply: r.reply || null, p_name: r.name || null, p_alias: r.alias || null,
+      p_category: r.category || null, p_icon: r.icon || null, p_color: r.color || null
+    })),
+    adminSaveCategory: async (c) => ok(await sb.rpc('admin_save_category', {
+      p_id: c.id || null, p_name: c.name, p_icon: c.icon, p_color: c.color, p_starter: c.starter, p_active: c.active
+    })),
+    adminSaveMerchant: async (m) => ok(await sb.rpc('admin_save_merchant', {
+      p_id: m.id || null, p_name: m.name, p_aliases: m.aliases, p_category: m.category || null, p_logo: m.logo || null
+    })),
+    adminPushOn: async (endpoint) => !!ok(await sb.from('admin_push').select('endpoint').eq('endpoint', endpoint).maybeSingle()),
+    addAdminPush: async (s) => {
+      const { error } = await sb.from('admin_push').insert({ endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth })
+      if (error && error.code !== '23505') throw new Error(error.message)
+    },
+    removeAdminPush: async (endpoint) => ok(await sb.from('admin_push').delete().eq('endpoint', endpoint)),
+
     // valuta predefinita: senza impostazione è l'euro
     currency: async () => ok(await sb.from('user_settings').select('currency').maybeSingle())?.currency || 'EUR',
     setCurrency: async (currency, rate) => ok(await sb.rpc('set_currency', { p_currency: currency, p_rate: rate })),
@@ -108,7 +135,10 @@ export function createApi (sb, url) {
       const { error } = await sb.from('push_subscriptions').insert({ endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth })
       if (error && error.code !== '23505') throw new Error(error.message)   // 23505: già registrato
     },
-    removePush: async (endpoint) => ok(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint)),
+    removePush: async (endpoint) => {
+      ok(await sb.from('admin_push').delete().eq('endpoint', endpoint))   // chi non è admin non ha righe qui
+      return ok(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint))
+    },
     testPush: async () => ok(await sb.rpc('push_test')),
 
     watch: async () =>

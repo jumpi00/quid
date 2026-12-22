@@ -1,8 +1,9 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221235'
-import { createApi } from './api.js?v=202612221235'
-import { createDemoApi } from './demo.js?v=202612221235'
-import { ico, sprite } from './icone.js?v=202612221235'
-import { CHARTS, chosen, choose, carousel, mount, cards, mountCards } from './grafici.js?v=202612221235'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221244'
+import { createApi } from './api.js?v=202612221244'
+import { createDemoApi } from './demo.js?v=202612221244'
+import { ico, sprite } from './icone.js?v=202612221244'
+import { CAT_ICONS, CAT_PICK, HUES, CAT_HUES, KINDS, normMerchant, loadImage, readLogo } from './categorie.js?v=202612221244'
+import { CHARTS, chosen, choose, carousel, mount, cards, mountCards } from './grafici.js?v=202612221244'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -54,7 +55,7 @@ const keyFetch = (url, options = {}) => {
 
 let sb = null
 let api = null
-const state = { profile: {}, vault: 'off', view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], currency: 'EUR', merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', from: {}, email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
+const state = { profile: {}, common: [], vault: 'off', view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], currency: 'EUR', merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', from: {}, email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
@@ -90,14 +91,10 @@ const fmtShort = (s) => parseDate(s).toLocaleDateString('it-IT', { day: 'numeric
 const amountInput = (n) => n == null ? '' : (Number.isInteger(Number(n)) ? String(Number(n)) : Number(n).toFixed(2)).replace('.', ',')
 const catName = (id) => state.cats.find(c => c.id === id)?.name ?? 'Da categorizzare'
 const catOf = (id) => state.cats.find(c => c.id === id) || null
-// le icone seguono il nome originale della categoria, così restano giuste anche se la rinomini
-const CAT_ICONS = { Spesa: 'grocery', 'Ristoranti e bar': 'restaurant', Ristoranti: 'restaurant', Bar: 'bar', Trasporti: 'transport', Casa: 'home', Bollette: 'utilities', Abbonamenti: 'subscription', Salute: 'health', Shopping: 'shopping', Svago: 'leisure', Viaggi: 'travel', Regali: 'gift', Altro: 'other' }
-const catIcon = (c) => !c ? 'circle-alert' : (Object.hasOwn(CAT_PICK, c.icon || '') && c.icon) || CAT_ICONS[c.base] || CAT_ICONS[c.name] || 'tag'
-// icone tra cui scegliere, con il nome letto da VoiceOver
-const CAT_PICK = { grocery: 'Spesa', restaurant: 'Ristorante', bar: 'Bar', transport: 'Trasporti', home: 'Casa', utilities: 'Bollette', subscription: 'Abbonamenti', health: 'Salute', shopping: 'Shopping', leisure: 'Svago', travel: 'Viaggi', gift: 'Regali', coins: 'Monete', landmark: 'Banca', 'book-open': 'Libro', smartphone: 'Telefono', tag: 'Etichetta', other: 'Altro' }
-const HUES = { verde: 'Verde', arancio: 'Arancio', crema: 'Crema', lilla: 'Lilla', marrone: 'Marrone', giallo: 'Giallo', viola: 'Viola', turchese: 'Turchese', rosa: 'Rosa', lime: 'Lime', azzurro: 'Azzurro', corallo: 'Corallo', grigio: 'Grigio' }
-const CAT_HUES = { Spesa: 'verde', 'Ristoranti e bar': 'arancio', Ristoranti: 'arancio', Bar: 'crema', Trasporti: 'lilla', Casa: 'marrone', Bollette: 'giallo', Abbonamenti: 'viola', Salute: 'turchese', Shopping: 'rosa', Svago: 'lime', Viaggi: 'azzurro', Regali: 'corallo' }
-const catColor = (c) => c?.color || CAT_HUES[c?.base] || CAT_HUES[c?.name] || 'grigio'
+// la scelta dell'utente, poi l'elenco comune, poi quelle di sempre
+const commonOf = (c) => state.common.find(x => x.base === c?.base)
+const catIcon = (c) => !c ? 'circle-alert' : [c.icon, commonOf(c)?.icon].find(i => i && Object.hasOwn(CAT_PICK, i)) || CAT_ICONS[c.base] || CAT_ICONS[c.name] || 'tag'
+const catColor = (c) => c?.color || commonOf(c)?.color || CAT_HUES[c?.base] || CAT_HUES[c?.name] || 'grigio'
 const colourful = () => state.profile.cat_style === 'colori'
 // colore di una categoria nei grafici: vuoto = scala di blu
 const hue = (id) => colourful() ? catColor(catOf(id)) : ''
@@ -138,10 +135,6 @@ function payDay (r) {
   const n = d.getDate()
   return `${[1, 8, 11].includes(n) ? "l'" : 'il '}${n} di ogni mese`
 }
-// stessa logica di normalize_merchant in SQL: "McDonald's Milano" -> "mcdonalds milano"
-const normMerchant = (t) => String(t ?? '').toLowerCase()
-  .replace(/[àáâä]/g, 'a').replace(/[èéêë]/g, 'e').replace(/[ìíîï]/g, 'i').replace(/[òóôö]/g, 'o').replace(/[ùúûü]/g, 'u')
-  .replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 // esercenti "sempre da verificare" che riconoscono questa descrizione
 const watchesFor = (merchant) => {
   const n = ' ' + normMerchant(merchant) + ' '
@@ -525,8 +518,9 @@ async function refresh () {
   await guard(async () => {
     state.vault = await api.vaultStatus()
     if (state.vault === 'locked') return
-    const [cats, inbox, methods, watch, merchants, prefs, admin, currency, profile] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin(), api.currency(), api.profile()])
+    const [cats, inbox, methods, watch, merchants, prefs, admin, currency, profile, common] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin(), api.currency(), api.profile(), api.commonCategories()])
     state.profile = profile
+    state.common = common
     state.cats = cats
     state.methods = methods
     state.watch = watch
@@ -617,7 +611,7 @@ function gate (html, { icon = '', back = '', small = false } = {}) {
   renderTurn++
   paint(true)
   $app.className = 'login'
-  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221235" alt="Quid">`
+  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221244" alt="Quid">`
   $app.innerHTML = `<div class="gate"><div class="gate-top ${small ? 'small' : ''}">${back ? `<button type="button" class="round back" ${back}>${ico('chevron-left')}</button>` : ''}<div class="gate-ring">${small ? '' : ring()}${mid}</div></div><div class="gate-sheet">${html}</div></div>`
   scrollTo(0, 0)
 }
@@ -658,6 +652,7 @@ async function render () {
   if (view === 'report' || view === 'categoria') guard(() => mountCards(v.querySelector('#charts')))
   if (home && state.query) guard(runSearch)
   if (view === 'notifiche') guard(renderPushBox)
+  if (view === 'impostazioni' && state.admin) guard(drawAdminPush)
   updateSelBar()
 }
 
@@ -966,7 +961,7 @@ const VIEWS = {
   },
 
   async impostazioni (v) {
-    const tokens = await api.tokens()
+    const [tokens, pending] = await Promise.all([api.tokens(), state.admin ? api.adminPending() : 0])
     const last = tokens.map(t => t.last_used_at).filter(Boolean).sort().at(-1)
     const budgets = activeCats().filter(c => Number(c.budget)).length
     v.innerHTML = `
@@ -992,8 +987,11 @@ const VIEWS = {
         ${row('data-act="guide"', 'book-open', 'Guida', 'Passo per passo, con disegni')}
         ${row('data-nav="notifiche"', 'bell', 'Notifiche', 'Nuovi pagamenti e scadenze')}
       </div>
+      ${state.admin ? `<h3>Admin</h3>
+      <div class="group"><a class="row-btn" href="admin/${isDemo ? '?demo' : ''}"><span class="disc">${ico('shield-check')}</span><span class="grow">Pannello admin<small>Segnalazioni, categorie comuni ed esercenti</small></span>${pending ? `<span class="badge">${pending}<span class="vh"> da rivedere</span></span>` : ''}${chev()}</a>
+        <label class="line check"><input class="sw" type="checkbox" id="admin-push" disabled><span class="disc">${ico('bell')}</span><span class="grow">Avvisi delle segnalazioni<small>Una notifica quando ne arriva una</small></span></label></div>` : ''}
       <h3>App</h3>
-      <div class="group"><a class="row-btn" href="mailto:hello@giampaolozirone.com?subject=Quid%20troubleshooting%20help"><span class="disc">${ico('message-circle')}</span><span class="grow">Aiuto<small>Scrivici se qualcosa non va</small></span>${chev()}</a></div>
+      <div class="group">${row('data-nav="richieste"', 'pencil', 'Le tue segnalazioni', 'Suggerisci una modifica alle categorie')}<a class="row-btn" href="mailto:hello@giampaolozirone.com?subject=Quid%20troubleshooting%20help"><span class="disc">${ico('message-circle')}</span><span class="grow">Aiuto<small>Scrivici se qualcosa non va</small></span>${chev()}</a></div>
       <p class="muted version">Versione ${esc(VERSION)}</p>`
   },
 
@@ -1040,6 +1038,7 @@ const VIEWS = {
     const tot = withB.reduce((s, c) => s + Number(c.budget), 0)
     const used = withB.reduce((s, c) => s + (spent.get(c.id) || 0), 0)
     const pct = (a, b) => Math.min(100, Math.round(a / b * 100))
+    const more = state.common.filter(c => c.active && !state.cats.some(x => x.base === c.base || x.name.toLowerCase() === c.name.toLowerCase()))
     v.innerHTML = `
       ${pageTop('Categorie e budget', backTo('impostazioni'))}
       ${tot ? `<div class="panel fill ${used > tot ? 'over' : ''}"><span>Budget di ${esc(monthName(state.month, { month: 'long', year: 'numeric' }))}</span><strong>${money(used)}</strong><span class="bar"><i data-pct="${pct(used, tot)}"></i></span><em>${used > tot ? `${money(used - tot)} oltre il budget` : `${money(tot - used)} rimasti su ${money(tot)}`}</em></div><div class="gap"></div>` : ''}
@@ -1050,7 +1049,26 @@ const VIEWS = {
           ${b && !c.archived ? `<span class="bar"><i data-pct="${pct(s, b)}"></i></span>` : ''}
           <small class="${over ? 'late' : ''}">${c.archived ? 'Archiviata' : over ? `${money(s - b)} oltre il budget` : b ? `su ${money(b)}` : 'Nessun budget'}</small></span>${chev()}</button>`
       }).join('')}</div>
-      <div class="stack"><button class="primary" data-act="new-cat">Nuova categoria</button></div>`
+      <div class="stack"><button class="primary" data-act="new-cat">Nuova categoria</button></div>
+      ${more.length ? `<h3>Da aggiungere</h3><div class="group">${more.map(c => `<div class="line"><span class="disc ${catCls(c)}">${ico(catIcon(c))}</span><span class="grow">${esc(c.name)}</span><button class="mini" data-act="add-common" data-id="${c.id}" aria-label="Aggiungi ${esc(c.name)}">Aggiungi</button></div>`).join('')}</div><p class="hint muted">Le propone Quid a tutti.</p>` : ''}
+      <div class="stack"><button class="link" data-act="suggest">Manca una categoria? Suggeriscila</button></div>`
+  },
+
+  async richieste (v) {
+    const list = await api.suggestions()
+    const STATUS = { pending: ['clock', 'In revisione', 'wait'], accepted: ['check', 'Accettata', 'yes'], declined: ['x', 'Non accettata', 'no'] }
+    const nameOf = (base) => state.common.find(c => c.base === base)?.name || base || 'Da categorizzare'
+    const line = (r) => {
+      const now = state.common.find(c => c.base === (r.kind === 'category' ? r.target : r.category))
+      const [title, sub] = { category: [r.merchant, `Da ${nameOf(r.category)} a ${nameOf(r.target)}`], missing: [r.target, 'Categoria nuova'], name: [nameOf(r.category), `Nuovo nome: ${r.target}`], icon: [nameOf(r.category), 'Nuova icona'] }[r.kind]
+      const [i, label, cls] = STATUS[r.status]
+      return `<div class="line req"><span class="disc">${ico(Object.hasOwn(CAT_PICK, r.icon || '') ? r.icon : catIcon(now || {}))}</span><span class="grow">${esc(title)}<small>${esc(sub)} · ${esc(fmtShort(iso(new Date(r.created_at)))).replace(' ', '&nbsp;')}</small>${r.reply ? `<small class="reply">${esc(r.reply)}</small>` : ''}</span><span class="tag st ${cls}">${ico(i, 'xs')}<span>${label}</span></span></div>`
+    }
+    v.innerHTML = `
+      ${pageTop('Le tue segnalazioni', backTo('impostazioni'))}
+      <p class="muted">Chi gestisce Quid le controlla una per una. Con le notifiche attive ti avvisiamo quando c’è una risposta.</p>
+      ${groupBox(list.map(line), 'Non hai ancora inviato segnalazioni.')}
+      <div class="stack"><button class="primary" data-act="suggest">Suggerisci una modifica</button></div>`
   },
 
   async colori (v) {
@@ -1501,7 +1519,8 @@ async function openDetail (id) {
       <label class="check"><input class="sw" type="checkbox" data-sw="always" disabled><span>Usa sempre ${c ? `“${esc(c.name)}”` : 'questa categoria'}<small>Anche per i prossimi pagamenti</small></span></label>
       <label class="check"><input class="sw" type="checkbox" data-sw="watch" ${watched.length ? 'checked' : ''}><span>Controlla sempre<small>Ogni spesa aspetta la tua verifica</small></span></label>
       <button type="button" class="row-btn" data-all><span class="grow">Vedi tutte le spese<small>…</small></span>${chev()}</button>
-    </div>` : ''}
+    </div>
+    <div class="group"><button type="button" class="row-btn" data-suggest><span class="grow">Suggerisci una modifica<small>Categoria sbagliata per tutti? Diccelo</small></span>${chev()}</button></div>` : ''}
     <div class="stack last"><button type="button" class="danger" data-del>${inc ? 'Elimina entrata' : 'Elimina spesa'}</button></div></div>`)
   const again = async (msg) => { const y = s.scrollTop; await refresh(); await openDetail(id); s.scrollTop = y; toast(msg) }
   const on = (sel, fn) => s.querySelectorAll(sel).forEach(x => x.addEventListener(x.matches('input, select') ? 'change' : 'click', () => guard(() => fn(x))))
@@ -1517,6 +1536,7 @@ async function openDetail (id) {
     else { if (!x.value) return; await api.saveTx({ id, occurred_on: x.value }) }
     await again('Salvato')
   })
+  on('[data-suggest]', () => openSuggest({ merchant: m?.name || t.merchant, cat: c }, () => openDetail(id)))
   on('[data-all]', () => { s.close(); showMerchant(merchantKey(t.merchant)) })
   on('[data-del]', async () => {
     if (!await ask(`${inc ? 'Eliminare questa entrata?' : 'Eliminare questa spesa?'} ${name}, ${money(t.amount)}. Non si può annullare.`, 'Elimina')) return
@@ -1687,6 +1707,68 @@ function openCat (c) {
   })
 }
 
+// ---- suggerisci una modifica: la valuta l'admin e, se la accetta, vale per tutti
+const tagSelect = (name, label, list, selected = '') => `<div class="f tagsel"><label for="s-${name}">${label}</label><span data-tag="${name}"></span>${ico('chevron-down', 's')}<select id="s-${name}" name="${name}"><option value="">Scegli una categoria</option>${list.map(c => `<option value="${esc(c.base)}" ${c.base === selected ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`
+function openSuggest ({ merchant = '', cat = null } = {}, back = null) {
+  const common = state.common.filter(c => c.active)
+  const first = merchant ? 'category' : 'missing'
+  const now = cat?.base || cat?.name || ''
+  const s = openSheet(`<form>
+    ${head('Suggerisci una modifica')}
+    <fieldset class="kinds"><legend>Cosa dobbiamo rivedere?</legend>${Object.entries(KINDS).map(([k, l]) => `<label><input type="radio" name="kind" value="${k}" ${k === first ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+    <div data-for="category">
+      <div class="f"><label for="s-merchant">Esercente</label><input id="s-merchant" name="merchant" maxlength="120" autocomplete="off" placeholder="Per esempio Bar Centrale" value="${esc(merchant)}"></div>
+      ${merchant ? `<div class="f"><label>Categoria adesso</label><div>${catTag(cat)}</div></div>` : ''}
+      ${tagSelect('target', 'Dovrebbe essere', common.filter(c => c.base !== now))}
+    </div>
+    <div data-for="missing"><div class="f"><label for="s-new">Nome della categoria</label><input id="s-new" name="newname" maxlength="40" autocomplete="off" placeholder="Per esempio Parcheggi"></div></div>
+    <div data-for="name icon">${tagSelect('category', 'Categoria', common, common.some(c => c.base === now) ? now : '')}</div>
+    <div data-for="name"><div class="f"><label for="s-rename">Nuovo nome</label><input id="s-rename" name="rename" maxlength="40" autocomplete="off"></div></div>
+    <div data-for="missing icon"><fieldset class="f picks"><legend data-icon-label></legend><div class="icons">${Object.entries(CAT_PICK).map(([k, l]) => `<label><input type="radio" name="icon" value="${k}" aria-label="${l}"><span>${ico(k)}</span></label>`).join('')}</div></fieldset></div>
+    <div class="f"><label for="s-note">Nota (facoltativa)</label><textarea id="s-note" name="note" rows="2" maxlength="300" placeholder="Aggiungi un dettaglio"></textarea></div>
+    <p class="hint muted" data-hint></p>
+    <div class="err" hidden></div>
+    <div class="sheet-foot"><button class="primary" type="submit">Invia segnalazione</button></div>
+  </form>`, async (fd) => {
+    const kind = fd.get('kind')
+    const get = (k) => String(fd.get(k) || '').trim()
+    const need = (field, text) => { if (!get(field)) throw Object.assign(new Error(text), { field }) }
+    if (kind === 'category') { need('merchant', 'Scrivi il nome dell’esercente'); need('target', 'Scegli la categoria giusta') }
+    if (kind === 'missing') need('newname', 'Scrivi il nome della categoria')
+    if (kind === 'name' || kind === 'icon') need('category', 'Scegli una categoria')
+    if (kind === 'name') need('rename', 'Scrivi il nuovo nome')
+    if ((kind === 'missing' || kind === 'icon') && !get('icon')) throw new Error('Scegli un’icona')
+    await api.sendSuggestion({
+      kind,
+      merchant: kind === 'category' ? get('merchant') : null,
+      category: kind === 'category' ? now || null : kind === 'missing' ? null : get('category'),
+      target: { category: get('target'), missing: get('newname'), name: get('rename') }[kind] || null,
+      icon: kind === 'missing' || kind === 'icon' ? get('icon') : null,
+      note: get('note') || null
+    })
+    s.close()
+    toast('Segnalazione inviata')
+    if (state.view === 'richieste') render()
+  })
+  const f = s.querySelector('form')
+  const HINT = {
+    category: 'Riceviamo l’esercente, le due categorie e la nota. Mai l’importo, la data o la carta.',
+    missing: 'Se la accettiamo, tutti potranno aggiungere questa categoria.',
+    name: 'Se lo accettiamo, il nome cambia per tutti. Le categorie che hai personalizzato restano come sono.',
+    icon: 'Se la accettiamo, l’icona cambia per tutti. Le categorie che hai personalizzato restano come sono.'
+  }
+  const draw = () => {
+    const kind = f.elements.kind.value
+    f.querySelectorAll('[data-for]').forEach(x => { x.hidden = !x.dataset.for.split(' ').includes(kind) })
+    f.querySelector('[data-icon-label]').textContent = kind === 'icon' ? 'Nuova icona' : 'Icona suggerita'
+    f.querySelector('[data-hint]').textContent = `${HINT[kind]} Chi la legge non vede chi l’ha inviata.`
+    f.querySelectorAll('[data-tag]').forEach(x => { const c = common.find(y => y.base === f.elements[x.dataset.tag].value); x.innerHTML = c ? catTag(c) : '<span class="off">Scegli una categoria</span>' })
+  }
+  draw()
+  f.addEventListener('change', (e) => { if (e.target.name === 'kind') { f.querySelectorAll('.bad-text').forEach(x => x.remove()); f.querySelectorAll('.bad').forEach(x => x.classList.remove('bad')); f.querySelector('.err').hidden = true } draw() })
+  if (back) f.querySelector('[data-close]').addEventListener('click', () => guard(back))
+}
+
 // ---- nome e foto
 const FACES = { blu: 'Blu', celeste: 'Celeste', arancio: 'Arancio', tenue: 'Azzurro chiaro', notte: 'Blu notte' }
 function openProfile () {
@@ -1783,28 +1865,6 @@ async function readPhoto (file) {
   g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256)
   for (const q of [0.85, 0.7, 0.5]) { const url = c.toDataURL('image/jpeg', q); if (url.length <= 80000) return url }
   throw new Error('Foto troppo pesante: provane un’altra')
-}
-async function loadImage (file) {
-  const src = await new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('Immagine non leggibile'))
-    r.readAsDataURL(file)
-  })
-  const img = new Image()
-  img.src = src
-  try { await img.decode() } catch { throw new Error('Immagine non leggibile') }
-  return img
-}
-async function readLogo (file) {
-  const img = await loadImage(file)
-  const c = document.createElement('canvas'); c.width = c.height = 96
-  const g = c.getContext('2d')
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96)
-  const k = Math.min(96 / img.naturalWidth, 96 / img.naturalHeight)
-  const w = img.naturalWidth * k; const h = img.naturalHeight * k
-  g.drawImage(img, (96 - w) / 2, (96 - h) / 2, w, h)
-  const png = c.toDataURL('image/png')
-  return png.length <= 40000 ? png : c.toDataURL('image/jpeg', 0.85)
 }
 
 // nomi distinti arrivati dalla carta, con quante volte
@@ -1965,6 +2025,23 @@ async function renderPushBox () {
     : '<p class="muted">Le manda Quid a ogni pagamento Apple Pay e, alle 9, quando c’è qualcosa da confermare. Toccandole si apre l’app.</p><div class="stack"><button class="primary" data-act="push-on">Attiva le notifiche</button></div>'
 }
 
+// ---- avvisi delle segnalazioni: si appoggiano alle notifiche già attive su questo telefono
+async function drawAdminPush () {
+  const sw = document.getElementById('admin-push')
+  if (!sw) return
+  const sub = !api.demo && pushReady() && await (await swReg())?.pushManager.getSubscription()
+  sw.checked = !!sub && await api.adminPushOn(sub.endpoint)
+  sw.disabled = false
+}
+async function setAdminPush (on) {
+  if (api.demo) throw new Error('Nella demo le notifiche non sono disponibili')
+  const sub = pushReady() && await (await swReg())?.pushManager.getSubscription()
+  if (!sub) throw new Error('Prima attiva le notifiche in Opzioni → Notifiche')
+  if (on && state.vault === 'ok' && !await ask('Attivare gli avvisi? In modalità riservata le spese non sono collegate al tuo account. Con gli avvisi attivi, chi ha accesso al database potrebbe capire da questo telefono quale archivio è il tuo.', 'Attiva', false)) return
+  await (on ? api.addAdminPush(sub.toJSON()) : api.removeAdminPush(sub.endpoint))
+  toast(on ? 'Avvisi attivi su questo telefono' : 'Avvisi disattivati')
+}
+
 async function enablePush () {
   // iOS vuole che il permesso sia chiesto subito dopo il tocco
   if (await Notification.requestPermission() !== 'granted') { await renderPushBox(); throw new Error('Permesso non concesso') }
@@ -2003,8 +2080,10 @@ async function openTarget () {
     }
   } catch {}
   if (!open) return
+  if (open === 'admin' && state.admin) { location.href = 'admin/'; return }
   await guard(async () => {
     if ($sheet.open) $sheet.close()
+    if (open === 'richieste') { state.view = 'richieste'; return render() }
     const id = open.match(/^tx:([0-9a-f-]{36})$/)?.[1]
     if (id && !state.inbox.some(t => t.id === id)) {
       const t = await api.getTx(id)
@@ -2269,6 +2348,14 @@ const ACTIONS = {
   'new-rec': () => openRec(null),
   'edit-cat': (id) => openCat(state.cats.find(c => c.id === id)),
   'new-cat': () => openCat(null),
+  // senza icona e colore: segue quelli dell'elenco comune
+  'add-common': async (id) => {
+    const c = state.common.find(x => x.id === id)
+    await api.saveCategory({ name: c.name, position: Math.max(0, ...state.cats.map(x => x.position)) + 1 })
+    toast(`${c.name} aggiunta`)
+    await refresh()
+  },
+  suggest: () => openSuggest(),
   'edit-profile': () => openProfile(),
   'edit-method': (id) => openMethod(state.methods.find(m => m.id === id)),
   'new-method': () => openMethod(null),
@@ -2378,6 +2465,7 @@ $app.addEventListener('change', (e) => {
     return
   }
   if (e.target.name === 'base-currency') { guard(() => changeCurrency(e.target.value)); return }
+  if (e.target.id === 'admin-push') { const on = e.target.checked; guard(() => setAdminPush(on)).finally(() => guard(drawAdminPush)); return }
   if (e.target.name === 'cat-style') {
     const v = e.target.value; const old = state.profile.cat_style
     const show = (x) => { state.profile.cat_style = x; if (state.view === 'colori') render() }
