@@ -1,6 +1,6 @@
 // Grafici della Home: scelta (salvata su questo dispositivo), schede da scorrere e disegno con Chart.js.
 // La ciambella resta quella disegnata in app.js; Chart.js si scarica solo se serve.
-const LIB = './vendor/chart.js?v=202612221205'
+const LIB = './vendor/chart.js?v=202612221235'
 const STORE = 'quid-grafici'
 
 const mini = (d) => `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`

@@ -1,8 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221205'
-import { createApi } from './api.js?v=202612221205'
-import { createDemoApi } from './demo.js?v=202612221205'
-import { ico, sprite } from './icone.js?v=202612221205'
-import { CHARTS, chosen, choose, carousel, mount, cards, mountCards } from './grafici.js?v=202612221205'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221235'
+import { createApi } from './api.js?v=202612221235'
+import { createDemoApi } from './demo.js?v=202612221235'
+import { ico, sprite } from './icone.js?v=202612221235'
+import { CHARTS, chosen, choose, carousel, mount, cards, mountCards } from './grafici.js?v=202612221235'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -617,7 +617,7 @@ function gate (html, { icon = '', back = '', small = false } = {}) {
   renderTurn++
   paint(true)
   $app.className = 'login'
-  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221205" alt="Quid">`
+  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221235" alt="Quid">`
   $app.innerHTML = `<div class="gate"><div class="gate-top ${small ? 'small' : ''}">${back ? `<button type="button" class="round back" ${back}>${ico('chevron-left')}</button>` : ''}<div class="gate-ring">${small ? '' : ring()}${mid}</div></div><div class="gate-sheet">${html}</div></div>`
   scrollTo(0, 0)
 }
