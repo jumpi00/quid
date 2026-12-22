@@ -1,5 +1,5 @@
 // Guida pubblica: nessun dato personale. Il token non passa mai da qui, si copia solo dall'app.
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612221101'
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612221107'
 
 const HELP = 'hello@giampaolozirone.com'
 const RPC = SUPABASE_URL + '/rest/v1/rpc/'
@@ -64,7 +64,7 @@ const problems = () => [
   ['“Importo non valido”', `<p>${L('Nel campo <code>p_amount</code> c’è una parola scritta a mano invece della variabile <b>Importo</b>. Torna al passo 4. Compare anche se avvii il comando a mano, senza un pagamento: in quel caso è normale.', 'Meaning: invalid amount. The <code>p_amount</code> field has typed text instead of the <b>Amount</b> variable. Go back to step 4. It can also appear if you run the shortcut by hand without a payment: that is normal.')}</p>`],
   ['“No API key found”', `<p>${L('Manca l’intestazione <code>apikey</code>, oppure è scritta male. Torna al passo 3.', 'The <code>apikey</code> header is missing or misspelled. Go back to step 3.')}</p>`],
   [L('Ricevo due notifiche per ogni pagamento', 'I get two notifications per payment'), `<p>${L('Elimina dal comando solo l’azione <b>Mostra notifica</b>. Lascia <b>Ottieni contenuti dell’URL</b>: è quella che salva la spesa.', 'Delete only the <b>Show Notification</b> action. Keep <b>Get Contents of URL</b>: it is the one that saves the expense.')}</p>`],
-  [L('Ho perso o cambiato iPhone', 'I lost or changed my iPhone'), `<p>${L('In Quid → Impostazioni → Apple Pay tocca <b>Revoca</b> accanto al vecchio telefono. Poi collega quello nuovo con un altro token.', 'In Quid → Impostazioni (Settings) → Apple Pay tap <b>Revoca</b> (Revoke) next to the old phone. Then connect the new one with another token.')}</p>`]
+  [L('Ho perso o cambiato iPhone', 'I lost or changed my iPhone'), `<p>${L('In Quid → Opzioni → iPhone collegati tocca <b>Revoca</b> accanto al vecchio telefono. Poi collega quello nuovo con un altro token.', 'In Quid → Opzioni (Options) → iPhone collegati (Connected iPhones) tap <b>Revoca</b> (Revoke) next to the old phone. Then connect the new one with another token.')}</p>`]
 ].map(([t, b]) => `<details><summary>${t}</summary><div>${b}</div></details>`).join('')
 
 function render () {
@@ -86,7 +86,7 @@ function render () {
 
   ${step(1, L('Crea il tuo token in Quid', 'Create your token in Quid'), `
     <p>${L('Il token è la chiave che dice a Quid “questa spesa è mia”.', 'The token is the key that tells Quid “this expense is mine”. Quid’s menus are in Italian, so the labels below are too.')}</p>
-    <ol><li>Quid → <b>Impostazioni</b>${L('', ' (Settings)')} → Apple Pay → <b>Collega un iPhone</b>${L('', ' (Connect an iPhone)')}.</li>
+    <ol><li>Quid → <b>Opzioni</b>${L('', ' (Options)')} → iPhone collegati${L('', ' (Connected iPhones)')} → <b>Collega un iPhone</b>${L('', ' (Connect an iPhone)')}.</li>
     <li>${L('Tocca <b>Genera token</b>.', 'Tap <b>Genera token</b> (Generate token).')}</li>
     <li>${L('Lascia aperta quella schermata: il token si vede una volta sola. Se la chiudi, ne crei un altro.', 'Keep that screen open: the token is shown only once. If you close it, just create another one.')}</li></ol>
     <div class="box"><p><b>${L('È come una password.', 'Treat it like a password.')}</b> ${L('Non mandarlo a nessuno e non condividere il comando rapido dopo averlo inserito.', 'Don’t send it to anyone, and don’t share the shortcut once the token is inside.')}</p></div>`)}
@@ -123,12 +123,12 @@ function render () {
   ${step(5, L('Salva e attiva le notifiche', 'Save and turn on notifications'), `
     <ol>${ios === '27' ? `<li>${L('Tocca la <b>ⓘ</b> in basso, apri <b>Privacy</b> e attiva <b>Consenti esecuzione quando bloccato</b>.', 'Tap <b>ⓘ</b> at the bottom, open <b>Privacy</b> and turn on <b>Allow Running When Locked</b>.')}</li>` : ''}
     <li>${ios === '27' ? L('Esci con la freccia in alto a sinistra: il comando si salva da solo.', 'Leave with the arrow at the top left: the shortcut saves itself.') : L('Salva il comando.', 'Save the shortcut.')}</li>
-    <li>${L('Apri Quid <b>dall’icona sulla schermata Home</b> → Impostazioni → Notifiche → <b>Attiva le notifiche</b>.', 'Open Quid <b>from its Home Screen icon</b> → Impostazioni (Settings) → Notifiche → <b>Attiva le notifiche</b> (Turn on notifications).')}</li></ol>`)}
+    <li>${L('Apri Quid <b>dall’icona sulla schermata Home</b> → Opzioni → Notifiche → <b>Attiva le notifiche</b>.', 'Open Quid <b>from its Home Screen icon</b> → Opzioni (Options) → Notifiche → <b>Attiva le notifiche</b> (Turn on notifications).')}</li></ol>`)}
 
   ${step(6, L('Prova con un pagamento vero', 'Try it with a real payment'), `
     <p>${L('Basta un caffè. Se l’iPhone chiede di collegarsi a <b>supabase.co</b>, scegli <b>Consenti sempre</b>: è il database di Quid.', 'A coffee will do. If iPhone asks to connect to <b>supabase.co</b>, choose <b>Always Allow</b>: it is Quid’s database.')}</p>
     <figure><div class="notif"><img src="../icons/icon-192.png" alt=""><div><b>2,50 € · Bar Centrale</b><br>${L('Ristoranti e bar', 'Ristoranti e bar (Restaurants)')}</div></div><figcaption>${L('Arriva una notifica così. Toccala e si apre la spesa.', 'You get a notification like this. Tap it to open the expense.')}</figcaption></figure>
-    <p>${L('In Quid → Impostazioni → Apple Pay, accanto al tuo iPhone, “mai usato” diventa “ultimo uso” con data e ora.', 'In Quid → Impostazioni → Apple Pay, next to your iPhone, “mai usato” (never used) changes to “ultimo uso” (last used) with the date and time.')}</p>`)}
+    <p>${L('In Quid → Opzioni → iPhone collegati, accanto al tuo iPhone, “mai usato” diventa “ultimo uso” con data e ora.', 'In Quid → Opzioni → iPhone collegati, next to your iPhone, “mai usato” (never used) changes to “ultimo uso” (last used) with the date and time.')}</p>`)}
 
   <h3>${L('E le spese ricorrenti?', 'What about recurring expenses?')}</h3>
   <p>${L('Con le notifiche di Quid attive non serve altro: alle 9 (ora italiana) ti avvisa Quid.', 'With Quid notifications on, nothing else is needed: Quid reminds you at 9 am Italian time.')}</p>

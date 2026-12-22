@@ -16,7 +16,7 @@ Verify JWT va disattivato perché a chiamare la funzione è il database, che non
 ## Attivazione sull'iPhone
 
 1. Apri Quid **dall'icona sulla schermata Home** (da Safari le notifiche non esistono). Serve iOS 16.4 o successivo.
-2. **Impostazioni → Notifiche → Attiva le notifiche** → Consenti.
+2. **Opzioni → Notifiche → Attiva le notifiche** → Consenti.
 3. **Manda una prova** e toccala: deve aprirsi Quid su Conferme.
 4. Solo dopo che la prova funziona: Comandi Rapidi → Automazione → pagamento Apple Pay → elimina l'azione **Mostra notifica**. Altrimenti ne ricevi due per pagamento.
    L'azione "Ottieni contenuti dell'URL" deve restare: è quella che registra la spesa. La notifica di Comandi Rapidi non può aprire Quid, quella di Quid sì.

@@ -1,8 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221101'
-import { createApi } from './api.js?v=202612221101'
-import { createDemoApi } from './demo.js?v=202612221101'
-import { ico, sprite } from './icone.js?v=202612221101'
-import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221101'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221107'
+import { createApi } from './api.js?v=202612221107'
+import { createDemoApi } from './demo.js?v=202612221107'
+import { ico, sprite } from './icone.js?v=202612221107'
+import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221107'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -432,7 +432,7 @@ function renderWelcome () {
     <form id="welcome">
       <label class="option"><input type="radio" name="mode" value="vault" checked><span><strong>Modalità riservata</strong> (consigliata)<small>Nel database non c’è scritto di chi sono le spese. Ti diamo un codice di recupero da salvare: se lo perdi insieme a tutti i dispositivi collegati, le spese sono perse.</small></span></label>
       <label class="option"><input type="radio" name="mode" value="account"><span><strong>Collegate all’account</strong><small>Per rientrare bastano email e verifica in due passaggi. Chi gestisce il database può vedere di chi sono le spese.</small></span></label>
-      <p class="muted hint after">In entrambi i casi gli altri utenti non vedono nulla. Puoi cambiare quando vuoi da Impostazioni → Profilo.</p>
+      <p class="muted hint after">In entrambi i casi gli altri utenti non vedono nulla. Puoi cambiare quando vuoi da Opzioni → Profilo.</p>
       <div class="gate-foot"><button class="primary" type="submit">Continua</button></div>
     </form>
     <div class="gate-foot"><button type="button" data-act="logout">Esci</button></div>`)
@@ -457,7 +457,7 @@ function renderUnlock () {
       <div class="err" hidden></div>
       <div class="gate-foot"><button class="primary" type="submit">Apri le mie spese</button></div>
     </form>
-    <p class="muted hint after">Non lo trovi? Su un dispositivo già collegato è in Impostazioni → Profilo → Modalità riservata. Senza il codice le spese non si possono aprire, nemmeno dall’admin.</p>
+    <p class="muted hint after">Non lo trovi? Su un dispositivo già collegato è in Opzioni → Profilo → Modalità riservata. Senza il codice le spese non si possono aprire, nemmeno dall’admin.</p>
     <div class="gate-foot"><button type="button" data-act="logout">Esci</button></div>`)
   const err = $app.querySelector('.err')
   $app.querySelector('#unlock').addEventListener('submit', async (e) => {
@@ -476,7 +476,7 @@ function renderUnlock () {
   })
 }
 
-const TABS = [['mese', 'Home', 'house'], ['report', 'Report', 'square-chart-gantt'], ['ricorrenti', 'Piano', 'files'], ['impostazioni', 'Impostazioni', 'settings']]
+const TABS = [['mese', 'Home', 'house'], ['report', 'Report', 'square-chart-gantt'], ['ricorrenti', 'Piano', 'files'], ['impostazioni', 'Opzioni', 'settings']]
 const isTab = (k) => TABS.some(([t]) => t === k)
 
 // colore dietro la barra di stato dell'iPhone: azzurro nella home, sfondo nelle altre pagine
@@ -490,7 +490,7 @@ function gate (html) {
   renderTurn++
   paint(false)
   $app.className = ''
-  $app.innerHTML = `<div class="gate"><img class="logo" src="icons/logo.svg?v=202612221101" alt="Quid">${html}</div>`
+  $app.innerHTML = `<div class="gate"><img class="logo" src="icons/logo.svg?v=202612221107" alt="Quid">${html}</div>`
 }
 
 const navBar = () => {
@@ -782,7 +782,7 @@ const VIEWS = {
     const last = tokens.map(t => t.last_used_at).filter(Boolean).sort().at(-1)
     const budgets = activeCats().filter(c => Number(c.budget)).length
     v.innerHTML = `
-      ${pageTop('Impostazioni')}
+      ${pageTop('Opzioni')}
       <div class="group"><button class="row-btn" data-nav="account"><span class="disc">${esc((state.email[0] || 'Q').toUpperCase())}</span><span class="grow">${esc(state.email)}<small>Accesso, privacy e dati</small></span>${chev()}</button></div>
       <h3>Spese</h3>
       <div class="group">
@@ -1859,7 +1859,7 @@ const ACTIONS = {
   },
   logout: async () => {
     const vault = state.vault === 'ok'
-    if (vault && !confirm('Per rientrare ti servirà il codice di recupero. Se non l’hai salvato, tocca Annulla e copialo da Impostazioni → Profilo → Modalità riservata. Uscire adesso?')) return
+    if (vault && !confirm('Per rientrare ti servirà il codice di recupero. Se non l’hai salvato, tocca Annulla e copialo da Opzioni → Profilo → Modalità riservata. Uscire adesso?')) return
     await disablePush(true)
     await sb?.auth.signOut()
     if (vault) setKey('')
