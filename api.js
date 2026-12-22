@@ -21,11 +21,16 @@ export function createApi (sb, url) {
     categories: async () =>
       ok(await sb.from('categories').select('*').order('position').order('name')),
     saveCategory: async (c) => {
-      const row = pick(c, ['name', 'budget', 'position', 'archived'])
+      const row = pick(c, ['name', 'budget', 'position', 'archived', 'color', 'icon'])
       return c.id
         ? ok(await sb.from('categories').update(row).eq('id', c.id))
         : ok(await sb.from('categories').insert(row))
     },
+
+    // nome, foto e stile: legati all'account, separati dall'archivio delle spese
+    profile: async () => ok(await sb.from('profiles').select('name,avatar,initials,cat_style').maybeSingle()) || {},
+    saveProfile: async (p) => ok(await sb.from('profiles')
+      .upsert(pick(p, ['name', 'avatar', 'initials', 'cat_style']), { onConflict: 'user_id' })),
 
     // valuta predefinita: senza impostazione è l'euro
     currency: async () => ok(await sb.from('user_settings').select('currency').maybeSingle())?.currency || 'EUR',

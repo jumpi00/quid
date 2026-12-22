@@ -1,6 +1,6 @@
 // Grafici della Home: scelta (salvata su questo dispositivo), schede da scorrere e disegno con Chart.js.
 // La ciambella resta quella disegnata in app.js; Chart.js si scarica solo se serve.
-const LIB = './vendor/chart.js?v=202612221159'
+const LIB = './vendor/chart.js?v=202612221205'
 const STORE = 'quid-grafici'
 
 const mini = (d) => `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
@@ -28,7 +28,7 @@ export function choose (list, demo) {
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 // numeri di ogni grafico + frase per chi usa VoiceOver
-function build (kind, d, { month, money }) {
+function build (kind, d, { month, money, hue = () => '' }) {
   const y = month.getFullYear(); const m = month.getMonth()
   const spentOn = (yy, mm) => {
     const n = new Date(yy, mm + 1, 0).getDate(); const out = Array(n).fill(0)
@@ -67,10 +67,10 @@ function build (kind, d, { month, money }) {
       const row = sums.get(t.category_id) || Array(6).fill(0)
       row[six.findIndex(x => t.occurred_on.startsWith(iso(x.d).slice(0, 8)))] += Number(t.amount); sums.set(t.category_id, row)
     })
-    const all = [...sums].map(([id, v]) => ({ name: d.nameOf(id), v, sum: v.reduce((s, n) => s + n, 0) })).sort((a, b) => b.sum - a.sum)
+    const all = [...sums].map(([id, v]) => ({ hue: hue(id), name: d.nameOf(id), v, sum: v.reduce((s, n) => s + n, 0) })).sort((a, b) => b.sum - a.sum)
     const sets = all.slice(0, all.length === 6 ? 6 : 5)
     if (all.length > 6) sets.push({ name: `Altre ${all.length - 5}`, v: six.map((_, i) => all.slice(5).reduce((s, x) => s + x.v[i], 0)) })
-    return { labels: six.map(x => x.d.toLocaleDateString('it-IT', { month: 'short' })), full: six.map(x => x.d.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })), sets, names: sets.map(x => x.name), value: '', wide: true, empty: !sets.length, text: sets.map(x => `${x.name}: ${six.map((m, i) => `${m.d.toLocaleDateString('it-IT', { month: 'long' })} ${money(x.v[i])}`).join(', ')}`).join('. ') }
+    return { labels: six.map(x => x.d.toLocaleDateString('it-IT', { month: 'short' })), full: six.map(x => x.d.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })), sets, hues: sets.map(x => x.hue || ''), names: sets.map(x => x.name), value: '', wide: true, empty: !sets.length, text: sets.map(x => `${x.name}: ${six.map((m, i) => `${m.d.toLocaleDateString('it-IT', { month: 'long' })} ${money(x.v[i])}`).join(', ')}`).join('. ') }
   }
   if (kind === 'settimana') {
     // media vera: divide per quanti lunedì, martedì… sono passati dalla prima spesa
@@ -95,7 +95,7 @@ function build (kind, d, { month, money }) {
   const used = d.rows.filter(r => r.spent > 0)
   const top = used.slice(0, used.length === 6 ? 6 : 5).map(r => [r.name, r.spent])
   if (used.length > 6) top.push([`Altre ${used.length - 5}`, used.slice(5).reduce((s, r) => s + r.spent, 0)])
-  return { other: used.length > 6, labels: top.map(x => x[0]), a: top.map(x => x[1]), names: [cur], value: money(d.total), empty: !top.length, text: top.map(x => `${x[0]}: ${money(x[1])}`).join('. ') }
+  return { hues: top.map((_, i) => used.length > 6 && i === 5 ? '' : hue(used[i].id)), other: used.length > 6, labels: top.map(x => x[0]), a: top.map(x => x[1]), names: [cur], value: money(d.total), empty: !top.length, text: top.map(x => `${x[0]}: ${money(x[1])}`).join('. ') }
 }
 
 // ---- treemap: colonne affiancate, ogni riquadro è grande quanto la spesa
@@ -118,7 +118,7 @@ function columns (a, W = 353, H = 160) {
 function treemap (x, { esc, money }) {
   if (x.empty) return '<div class="tree none"><p>Ancora nessun dato da mostrare.</p></div>'
   const whole = (v) => v < 0.5 ? '&lt;1 ' + esc(money(0).replace(/[\d.,\s]/g, '')) : esc(money(Math.round(v)).replace(/[.,]00(?!\d)/, ''))
-  return `<div class="tree">${columns(x.a).map(col => `<div data-grow="${col.reduce((s, i) => s + x.a[i], 0)}">${col.map(i => `<button type="button" class="t${x.other && i === x.a.length - 1 ? 6 : i + 1}" data-grow="${x.a[i]}" data-tile="${i}" aria-label="${esc(x.labels[i])}: ${esc(money(x.a[i]))}"><span>${esc(x.labels[i])}</span><strong>${whole(x.a[i])}</strong></button>`).join('')}</div>`).join('')}</div>`
+  return `<div class="tree">${columns(x.a).map(col => `<div data-grow="${col.reduce((s, i) => s + x.a[i], 0)}">${col.map(i => `<button type="button" class="${x.hues[i] ? 'kc h-' + x.hues[i] : 't' + (x.other && i === x.a.length - 1 ? 6 : i + 1)}" data-grow="${x.a[i]}" data-tile="${i}" aria-label="${esc(x.labels[i])}: ${esc(money(x.a[i]))}"><span>${esc(x.labels[i])}</span><strong>${whole(x.a[i])}</strong></button>`).join('')}</div>`).join('')}</div>`
 }
 let watcher = null
 function mountTree (box) {
@@ -224,7 +224,7 @@ export function cards (tabs, on, d, opt) {
     } else {
       const x = current.data[k] = build(k, d, opt)
       note = esc(x.empty ? '' : x.note || '')
-      if (x.names.length > 1 && !x.empty) keys = `<span class="keys ${x.wide ? 'wide' : ''}">${x.names.map((n, i) => `<span class="key ${x.wide ? 's' + (i + 1) : 'k' + i} ${k === 'andamento' ? 'ln' : ''}">${esc(n)}</span>`).join('')}</span>`
+      if (x.names.length > 1 && !x.empty) keys = `<span class="keys ${x.wide ? 'wide' : ''}">${x.names.map((n, i) => `<span class="key ${x.wide ? (x.hues[i] ? 'h-' + x.hues[i] : 's' + (i + 1)) : 'k' + i} ${k === 'andamento' ? 'ln' : ''}">${esc(n)}</span>`).join('')}</span>`
       else if (!x.empty && x.value) keys = `<span class="keys">${esc(x.value)}</span>`
       body = x.empty ? nothing(x.none) : k === 'treemap' ? treemap(x, opt) : `<div class="plot"><canvas role="img" aria-label="${esc(x.text)}"></canvas></div>`
       if (x.wide) { body = keys + body; keys = '' }
@@ -279,7 +279,7 @@ function draw (kind, canvas, x, { money, month }) {
   const dayTicks = { callback: (_, i) => i === 0 || (i + 1) % 5 === 0 ? i + 1 : '', autoSkip: false, maxRotation: 0 }
   const scale = (extra = {}) => ({ border: { display: false }, grid: { display: false }, ...extra, ticks: { color: soft, font: font(500), padding: 4, ...extra.ticks } })
   const yMoney = scale({ beginAtZero: true, grid: { color: 'rgba(11, 53, 145, .12)', drawTicks: false }, ticks: { maxTicksLimit: 4, ...(kind === 'fasce' && { precision: 0 }), callback: short } })
-  const shades = [1, 2, 3, 4, 5].map(i => c('--g' + i)).concat(c('--grigio-400') || '#b9bfcc')
+  const shades = [1, 2, 3, 4, 5].map(i => c('--g' + i)).concat(c('--grigio-400')).map((v, i) => x.hues?.[i] ? c('--h-' + x.hues[i]) : v)
   const label = {
     andamento: (i) => ` ${x.names[i.datasetIndex]}: ${money(i.parsed.y)}`,
     giorni: (i) => ` ${money(i.parsed.y)}`,
@@ -300,7 +300,7 @@ function draw (kind, canvas, x, { money, month }) {
     ],
     giorni: () => [bar(x.a, x.a.map(v => v === x.top ? c('--g1') : second), { categoryPercentage: 1, barPercentage: 0.72, borderRadius: 3 })],
     mesi: () => [bar(x.a, main), bar(x.b, second)],
-    categorie: () => [bar(x.a, x.a.map((_, i) => i ? second : main), { barThickness: 12 })],
+    categorie: () => [bar(x.a, x.a.map((_, i) => x.hues[i] ? shades[i] : i ? second : main), { barThickness: 12 })],
     risparmio: () => [bar(x.a, x.a.map(v => v < 0 ? c('--accento') : main), { maxBarThickness: 28 })],
     catmesi: () => x.sets.map((s, i) => bar(s.v, shades[i], { maxBarThickness: 32, borderRadius: 2, borderSkipped: false, borderColor: c('--sfondo'), borderWidth: { top: 2 } })),
     settimana: () => [bar(x.a, x.a.map(v => v === x.top ? main : c('--g5')), { maxBarThickness: 28 })],

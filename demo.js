@@ -10,7 +10,7 @@ export function createDemoApi (getKey) {
   const names = ['Spesa', 'Ristoranti e bar', 'Trasporti', 'Casa', 'Bollette', 'Abbonamenti',
     'Salute', 'Shopping', 'Svago', 'Viaggi', 'Regali', 'Altro']
   const budgets = { Spesa: 400, 'Ristoranti e bar': 150, Trasporti: 80, Abbonamenti: 40, Svago: 60 }
-  const cats = names.map((name, i) => ({ id: uid(), name, budget: budgets[name] ?? null, position: i + 1, archived: false }))
+  const cats = names.map((name, i) => ({ id: uid(), name, budget: budgets[name] ?? null, position: i + 1, archived: false, color: null, icon: null, base: name }))
   const cat = (n) => cats.find(c => c.name === n).id
   const rules = []
   const watch = [{ id: uid(), label: 'Amazon', pattern: 'amazon' }]
@@ -59,6 +59,7 @@ export function createDemoApi (getKey) {
     t(1, 650, 'Affitto', 'Casa', { source: 'recurring', status: 'pending', recurring_id: rec[0].id })
   ]
   const tokens = []
+  const profile = { name: null, avatar: null, initials: 'blu', cat_style: 'blu' }
   // ?demo&nuovo = primo accesso di un utente nuovo
   let fresh = new URLSearchParams(location.search).has('nuovo')
   // ?demo&bloccato = modalità riservata su un dispositivo nuovo (codice: 32 volte A)
@@ -76,7 +77,7 @@ export function createDemoApi (getKey) {
     categories: async () => { await wait(); return fresh ? [] : clone(cats.sort((a, b) => a.position - b.position)) },
     saveCategory: async (c) => {
       if (c.id) Object.assign(cats.find(x => x.id === c.id), c)
-      else cats.push({ id: uid(), archived: false, position: cats.length + 1, budget: null, ...c })
+      else cats.push({ id: uid(), archived: false, position: cats.length + 1, budget: null, color: null, icon: null, base: c.name, ...c })
     },
     month: async (from, to) => clone(tx.filter(x => x.status === 'confirmed' && x.occurred_on >= from && x.occurred_on <= to)
       .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at))),
@@ -89,6 +90,8 @@ export function createDemoApi (getKey) {
       else tx.push({ ...t(0, 0, ''), source: 'manual', card: '', needs_review: false, ...x, id: uid() })
     },
     confirmTx: async (id, patch = {}) => Object.assign(tx.find(y => y.id === id), patch, { status: 'confirmed', needs_review: false }),
+    profile: async () => clone(profile),
+    saveProfile: async (p) => { await wait(); Object.assign(profile, p) },
     currency: async () => currency,
     setCurrency: async (to, rate) => {
       const conv = (n) => Math.max(Math.round(n * rate * 100) / 100, 0.01)

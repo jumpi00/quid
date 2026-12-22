@@ -1,8 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221159'
-import { createApi } from './api.js?v=202612221159'
-import { createDemoApi } from './demo.js?v=202612221159'
-import { ico, sprite } from './icone.js?v=202612221159'
-import { CHARTS, chosen, choose, carousel, mount, cards, mountCards } from './grafici.js?v=202612221159'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221205'
+import { createApi } from './api.js?v=202612221205'
+import { createDemoApi } from './demo.js?v=202612221205'
+import { ico, sprite } from './icone.js?v=202612221205'
+import { CHARTS, chosen, choose, carousel, mount, cards, mountCards } from './grafici.js?v=202612221205'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -54,7 +54,7 @@ const keyFetch = (url, options = {}) => {
 
 let sb = null
 let api = null
-const state = { vault: 'off', view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], currency: 'EUR', merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', from: {}, email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
+const state = { profile: {}, vault: 'off', view: 'mese', month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), cats: [], inbox: [], tx: new Map(), rec: [], methods: [], watch: [], currency: 'EUR', merchants: [], prefs: [], admin: false, merchantKey: '', mf: { period: 'all', cat: '', card: '' }, back: 'mese', from: {}, email: '', query: '', allTx: null, selecting: false, selected: new Set(), monthIds: [] }
 
 // ---------------------------------------------------------------- utilità
 
@@ -91,9 +91,21 @@ const amountInput = (n) => n == null ? '' : (Number.isInteger(Number(n)) ? Strin
 const catName = (id) => state.cats.find(c => c.id === id)?.name ?? 'Da categorizzare'
 const catOf = (id) => state.cats.find(c => c.id === id) || null
 // le icone seguono il nome originale della categoria, così restano giuste anche se la rinomini
-const CAT_ICONS = { Spesa: 'grocery', 'Ristoranti e bar': 'restaurant', Ristoranti: 'restaurant', Trasporti: 'transport', Casa: 'home', Bollette: 'utilities', Abbonamenti: 'subscription', Salute: 'health', Shopping: 'shopping', Svago: 'leisure', Viaggi: 'travel', Regali: 'gift', Altro: 'other' }
-const catIcon = (c) => !c ? 'circle-alert' : CAT_ICONS[c.base] || CAT_ICONS[c.name] || 'tag'
-const catTag = (c, warn = false) => `<span class="tag ${warn ? 'warn' : ''}">${ico(warn ? 'circle-alert' : catIcon(c), 'xs')}<span>${esc(c?.name || 'Da categorizzare')}</span>${warn ? '<span class="vh">, da controllare</span>' : ''}</span>`
+const CAT_ICONS = { Spesa: 'grocery', 'Ristoranti e bar': 'restaurant', Ristoranti: 'restaurant', Bar: 'bar', Trasporti: 'transport', Casa: 'home', Bollette: 'utilities', Abbonamenti: 'subscription', Salute: 'health', Shopping: 'shopping', Svago: 'leisure', Viaggi: 'travel', Regali: 'gift', Altro: 'other' }
+const catIcon = (c) => !c ? 'circle-alert' : (Object.hasOwn(CAT_PICK, c.icon || '') && c.icon) || CAT_ICONS[c.base] || CAT_ICONS[c.name] || 'tag'
+// icone tra cui scegliere, con il nome letto da VoiceOver
+const CAT_PICK = { grocery: 'Spesa', restaurant: 'Ristorante', bar: 'Bar', transport: 'Trasporti', home: 'Casa', utilities: 'Bollette', subscription: 'Abbonamenti', health: 'Salute', shopping: 'Shopping', leisure: 'Svago', travel: 'Viaggi', gift: 'Regali', coins: 'Monete', landmark: 'Banca', 'book-open': 'Libro', smartphone: 'Telefono', tag: 'Etichetta', other: 'Altro' }
+const HUES = { verde: 'Verde', arancio: 'Arancio', crema: 'Crema', lilla: 'Lilla', marrone: 'Marrone', giallo: 'Giallo', viola: 'Viola', turchese: 'Turchese', rosa: 'Rosa', lime: 'Lime', azzurro: 'Azzurro', corallo: 'Corallo', grigio: 'Grigio' }
+const CAT_HUES = { Spesa: 'verde', 'Ristoranti e bar': 'arancio', Ristoranti: 'arancio', Bar: 'crema', Trasporti: 'lilla', Casa: 'marrone', Bollette: 'giallo', Abbonamenti: 'viola', Salute: 'turchese', Shopping: 'rosa', Svago: 'lime', Viaggi: 'azzurro', Regali: 'corallo' }
+const catColor = (c) => c?.color || CAT_HUES[c?.base] || CAT_HUES[c?.name] || 'grigio'
+const colourful = () => state.profile.cat_style === 'colori'
+// colore di una categoria nei grafici: vuoto = scala di blu
+const hue = (id) => colourful() ? catColor(catOf(id)) : ''
+const catCls = (c) => c && colourful() ? `kc h-${catColor(c)}` : ''
+// foto, oppure iniziali del nome (o della mail)
+const initials = (p = state.profile) => ((p.name || '').trim().split(/\s+/).filter(Boolean).map(w => [...w][0]).filter((_, i, a) => !i || i === a.length - 1).join('') || state.email[0] || 'Q').toUpperCase()
+const face = (p = state.profile) => p.avatar ? `<img class="face" src="${esc(p.avatar)}" alt="">` : `<span class="disc face a-${esc(p.initials || 'blu')}" aria-hidden="true">${esc(initials(p))}</span>`
+const catTag = (c, warn = false) => `<span class="tag ${warn ? 'warn' : catCls(c)}">${ico(warn ? 'circle-alert' : catIcon(c), 'xs')}<span>${esc(c?.name || 'Da categorizzare')}</span>${warn ? '<span class="vh">, da controllare</span>' : ''}</span>`
 const methodIcon = (m) => ({ cash: 'coins', account: 'landmark' })[m?.type] || 'credit-card'
 const activeCats = () => state.cats.filter(c => !c.archived)
 const activeMethods = () => state.methods.filter(m => !m.archived)
@@ -513,7 +525,8 @@ async function refresh () {
   await guard(async () => {
     state.vault = await api.vaultStatus()
     if (state.vault === 'locked') return
-    const [cats, inbox, methods, watch, merchants, prefs, admin, currency] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin(), api.currency()])
+    const [cats, inbox, methods, watch, merchants, prefs, admin, currency, profile] = await Promise.all([api.categories(), api.inbox(), api.methods(), api.watch(), api.merchants(), api.merchantPrefs(), api.isAdmin(), api.currency(), api.profile()])
+    state.profile = profile
     state.cats = cats
     state.methods = methods
     state.watch = watch
@@ -604,7 +617,7 @@ function gate (html, { icon = '', back = '', small = false } = {}) {
   renderTurn++
   paint(true)
   $app.className = 'login'
-  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221159" alt="Quid">`
+  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221205" alt="Quid">`
   $app.innerHTML = `<div class="gate"><div class="gate-top ${small ? 'small' : ''}">${back ? `<button type="button" class="round back" ${back}>${ico('chevron-left')}</button>` : ''}<div class="gate-ring">${small ? '' : ring()}${mid}</div></div><div class="gate-sheet">${html}</div></div>`
   scrollTo(0, 0)
 }
@@ -735,7 +748,7 @@ function slicePath (a0, a1, R = 76, r = 52, c = 6) {
 }
 function donut (d) {
   const used = d.rows.filter(r => r.spent > 0)
-  const top = used.slice(0, used.length === 6 ? 6 : 5).map((r, i) => ({ v: r.spent, icon: catIcon(r.c), name: r.name, k: i + 1 }))
+  const top = used.slice(0, used.length === 6 ? 6 : 5).map((r, i) => ({ v: r.spent, icon: catIcon(r.c), name: r.name, k: i + 1, h: hue(r.id) && 'h-' + hue(r.id) }))
   if (used.length > 6) top.push({ v: used.slice(5).reduce((s, r) => s + r.spent, 0), icon: 'ellipsis', name: `Altre ${used.length - 5} categorie`, k: 6 })
   const total = d.total
   // sotto i 9 gradi una fetta non si vede: si allarga un po' e le altre si stringono in proporzione
@@ -745,12 +758,12 @@ function donut (d) {
   let a = -0.9
   const gap = 0.05
   const paths = top.length === 1
-    ? '<path class="c1" fill-rule="evenodd" d="M80 4A76 76 0 1 1 80 156A76 76 0 1 1 80 4ZM80 28A52 52 0 1 0 80 132A52 52 0 1 0 80 28Z"/>'
-    : top.map((s, i) => { const w = raw[i] * scale; const out = `<path class="c${s.k}" d="${slicePath(a + gap / 2, a + w - gap / 2)}"/>`; a += w; return out }).join('')
+    ? `<path class="c1 ${top[0].h || ''}" fill-rule="evenodd" d="M80 4A76 76 0 1 1 80 156A76 76 0 1 1 80 4ZM80 28A52 52 0 1 0 80 132A52 52 0 1 0 80 28Z"/>`
+    : top.map((s, i) => { const w = raw[i] * scale; const out = `<path class="c${s.k} ${s.h || ''}" d="${slicePath(a + gap / 2, a + w - gap / 2)}"/>`; a += w; return out }).join('')
   // percentuali: a destra le prime, a sinistra le altre dal basso verso l'alto, come le fette
   const half = Math.ceil(top.length / 2)
   const pct = (v) => { const p = Math.round(v / total * 100); return p ? p + '%' : '<1%' }
-  const leg = (list) => list.map(s => `<div><span class="dot c${s.k}" role="img" aria-label="${esc(s.name)}">${ico(s.icon, 's')}</span>${pct(s.v)}</div>`).join('')
+  const leg = (list) => list.map(s => `<div><span class="dot c${s.k} ${s.h || ''}" role="img" aria-label="${esc(s.name)}">${ico(s.icon, 's')}</span>${pct(s.v)}</div>`).join('')
   const [int, dec] = money(total).split(',')
   const size = money(total).length
   return `<div class="donut">
@@ -780,7 +793,7 @@ const payGroups = (list) => {
 }
 let chartArea = null // dati dei grafici in pagina: cambiare scheda non ricarica niente
 function chartBox (tabs, d) {
-  chartArea = { tabs, d: { ...d, nameOf: (id) => id ? catName(id) : 'Da categorizzare' }, opt: { month: state.month, money, esc, toast: (m) => toast(m, 'info'), pay: payGroups } }
+  chartArea = { tabs, d: { ...d, nameOf: (id) => id ? catName(id) : 'Da categorizzare' }, opt: { month: state.month, money, esc, hue, toast: (m) => toast(m, 'info'), pay: payGroups } }
   return `<div class="section-head"><h3>Grafici</h3></div>${cards(tabs, state.chartTab, chartArea.d, chartArea.opt)}`
 }
 
@@ -797,11 +810,11 @@ const VIEWS = {
     v.innerHTML = `
       <div class="hero">
         <div class="hero-top">
-          <button class="round" data-nav="account" aria-label="Profilo">${esc((state.email[0] || 'Q').toUpperCase())}</button>
+          <button class="round" data-nav="account" aria-label="Profilo">${face()}</button>
           ${monthPill()}
           <button class="round ${pending ? 'dot-red' : ''}" data-nav="inbox" aria-label="Conferme${pending ? ': ' + count(pending, 'spesa', 'spese') : ''}">${ico('bell')}</button>
         </div>
-        ${carousel(chosen(isDemo), d, { month: state.month, money, esc, toast: (m) => toast(m, 'info'), donut: donut(d) })}
+        ${carousel(chosen(isDemo), d, { month: state.month, money, esc, hue, toast: (m) => toast(m, 'info'), donut: donut(d) })}
       </div>
       <div class="sheet-up">
         <div class="search"><input id="q" type="search" placeholder="Cerca in tutte le spese" aria-label="Cerca in tutte le spese" autocomplete="off" enterkeyhint="search" value="${esc(state.query)}">${ico('search')}</div>
@@ -851,7 +864,7 @@ const VIEWS = {
       <div class="section-head"><h3>Per categoria</h3>${d.prevTotal ? `<span class="val">${d.isCurrent ? 'Stesso periodo di' : 'Rispetto a'} ${esc(d.prevName)}</span>` : ''}</div>
       ${d.rows.some(r => r.spent || r.prev) ? `<div class="group">${d.rows.filter(r => r.spent || r.prev).map(r => `
         <button class="row-btn cat-row" ${r.id ? `data-act="cat" data-id="${r.id}"` : 'data-nav="inbox"'}>
-          <span class="disc">${ico(catIcon(r.c))}</span>
+          <span class="disc ${catCls(r.c)}">${ico(catIcon(r.c))}</span>
           <span class="grow"><span class="two-l"><span>${esc(r.name)}</span><span class="amt">${money(r.spent)}</span></span>
             <span class="bar"><i data-pct="${d.total ? Math.round(r.spent / d.total * 100) : 0}"></i></span>
             <span class="two-l"><small>${share(r)}${r.budget && r.spent > r.budget ? ` · <span class="late">${money(r.spent - r.budget)} oltre il budget</span>` : ''}</small>${r.prev ? `<small>${esc(deltaShort(r.spent, r.prev))}</small>` : ''}</span></span>
@@ -881,7 +894,7 @@ const VIEWS = {
         ${barsHtml(months.slice(1))}
         ${average(months.slice(0, 6).filter(x => x.spent > 0))}
       </div>
-      <div class="group gap-top"><button class="row-btn cat-row ${budget && total > budget ? 'over' : ''}" data-act="edit-cat" data-id="${state.catId}"><span class="disc">${ico(catIcon(c))}</span><span class="grow">${budget ? `<span class="two-l"><span>Budget</span><span class="amt">${money(budget)}</span></span><span class="bar"><i data-pct="${Math.min(100, Math.round(total / budget * 100))}"></i></span><small class="${total > budget ? 'late' : ''}">${total > budget ? `${money(total - budget)} oltre il budget` : `${money(budget - total)} rimasti`}</small>` : 'Nessun budget<small>Tocca per aggiungerlo</small>'}</span>${chev()}</button></div>
+      <div class="group gap-top"><button class="row-btn cat-row ${budget && total > budget ? 'over' : ''}" data-act="edit-cat" data-id="${state.catId}"><span class="disc ${catCls(c)}">${ico(catIcon(c))}</span><span class="grow">${budget ? `<span class="two-l"><span>Budget</span><span class="amt">${money(budget)}</span></span><span class="bar"><i data-pct="${Math.min(100, Math.round(total / budget * 100))}"></i></span><small class="${total > budget ? 'late' : ''}">${total > budget ? `${money(total - budget)} oltre il budget` : `${money(budget - total)} rimasti`}</small>` : 'Nessun budget<small>Tocca per aggiungerlo</small>'}</span>${chev()}</button></div>
       ${total ? chartBox(['mese', 'abitudini'], { ...d, range: mine, tx: list, months, total, prevTotal: prev }) : ''}
       ${shops.length ? `<h3>Dove spendi di più</h3>${groupBox(shops.slice(0, 5).map(merchantRow))}` : ''}
       ${!list.length ? '<p class="empty gap-top">Nessuna spesa in questo mese.</p>' : state.catAll ? `<h3>${count(list.length, 'spesa', 'spese')}</h3>${list.map(t => txRow(t, false, true)).join('')}` : `<div class="stack"><button data-act="cat-all">${list.length === 1 ? 'Vedi la spesa' : `Vedi tutte le ${list.length} spese`}</button></div>`}`
@@ -893,7 +906,7 @@ const VIEWS = {
     const pend = state.inbox.filter(t => t.status === 'pending')
     const review = state.inbox.filter(t => t.status !== 'pending' && t.needs_review)
     const verify = state.inbox.filter(t => t.status !== 'pending' && !t.needs_review && t.to_verify)
-    const headOf = (t, sub, pay = '') => `<div class="head">${icon(merchantOf(t.merchant), '', catIcon(catOf(t.category_id)))}<span class="grow"><strong>${esc(payee(t) || 'Spesa')}</strong><small class="pay-line">${esc(sub)}${pay ? ' · ' + pay : ''}</small></span><span class="amt">−${money(t.amount)}</span></div>`
+    const headOf = (t, sub, pay = '') => `<div class="head">${icon(merchantOf(t.merchant), catCls(catOf(t.category_id)), catIcon(catOf(t.category_id)))}<span class="grow"><strong>${esc(payee(t) || 'Spesa')}</strong><small class="pay-line">${esc(sub)}${pay ? ' · ' + pay : ''}</small></span><span class="amt">−${money(t.amount)}</span></div>`
     v.innerHTML = `
       ${pageTop('Conferme', backTo('mese'))}
       ${!state.inbox.length ? '<p class="empty">Tutto in ordine: non c’è niente da controllare.</p>' : ''}
@@ -944,7 +957,7 @@ const VIEWS = {
       <h3>In arrivo</h3>
       ${groupBox(list.map(r => `
         <button class="row-btn" data-act="edit-rec" data-id="${r.id}">
-          <span class="disc">${ico(catIcon(catOf(r.category_id)))}</span>
+          <span class="disc ${catCls(catOf(r.category_id))}">${ico(catIcon(catOf(r.category_id)))}</span>
           <span class="grow">${esc(r.name)}<small>${r.active ? `${esc(fmtShort(due(r)))} · ${esc(payDay(r))} · ${r.mode === 'auto' ? 'registrata da sola' : 'chiede conferma'}` : 'In pausa'}</small></span>
           <span class="amt">${money(r.amount)}</span>${chev()}
         </button>`), 'Nessuna spesa ricorrente.')}
@@ -958,10 +971,11 @@ const VIEWS = {
     const budgets = activeCats().filter(c => Number(c.budget)).length
     v.innerHTML = `
       ${pageTop('Opzioni')}
-      <div class="group"><button class="row-btn" data-nav="account"><span class="disc">${esc((state.email[0] || 'Q').toUpperCase())}</span><span class="grow">${esc(state.email)}<small>Accesso, privacy e dati</small></span>${chev()}</button></div>
+      <div class="group"><button class="row-btn" data-nav="account">${face()}<span class="grow">${esc(state.profile.name || state.email)}<small>Accesso, privacy e dati</small></span>${chev()}</button></div>
       <h3>Spese</h3>
       <div class="group">
         ${row('data-nav="categorie"', 'tag', 'Categorie e budget', `${count(activeCats().length, 'categoria', 'categorie')}, ${budgets} con budget`)}
+        ${row('data-nav="colori"', 'square-chart-gantt', 'Colori delle categorie', colourful() ? 'Un colore per ogni categoria' : 'Tonalità di blu')}
         ${row('data-nav="valuta"', 'coins', 'Valuta predefinita', '', state.currency)}
         ${row('data-nav="metodi"', 'credit-card', 'Metodi di pagamento', 'Carte, conti e contanti', activeMethods().length)}
       </div>
@@ -1000,7 +1014,7 @@ const VIEWS = {
     const on = state.vault === 'ok'
     v.innerHTML = `
       ${pageTop('Profilo', backTo(state.from.account || 'impostazioni'))}
-      <div class="who"><span class="disc" aria-hidden="true">${esc((state.email[0] || 'Q').toUpperCase())}</span><strong>${esc(state.email)}</strong></div>
+      <div class="who">${face()}${state.profile.name ? `<strong class="nm">${esc(state.profile.name)}</strong><span class="muted">${esc(state.email)}</span>` : `<strong>${esc(state.email)}</strong>`}<button class="mini" data-act="edit-profile">Modifica profilo</button></div>
       <h3>Accesso</h3>
       <div class="group">
         <div class="line"><span class="disc">${ico('mail')}</span><span class="grow">Email<small>${esc(state.email)}</small></span></div>
@@ -1031,12 +1045,24 @@ const VIEWS = {
       ${tot ? `<div class="panel fill ${used > tot ? 'over' : ''}"><span>Budget di ${esc(monthName(state.month, { month: 'long', year: 'numeric' }))}</span><strong>${money(used)}</strong><span class="bar"><i data-pct="${pct(used, tot)}"></i></span><em>${used > tot ? `${money(used - tot)} oltre il budget` : `${money(tot - used)} rimasti su ${money(tot)}`}</em></div><div class="gap"></div>` : ''}
       <div class="group">${state.cats.map(c => {
         const b = Number(c.budget) || 0; const s = spent.get(c.id) || 0; const over = b && s > b
-        return `<button class="row-btn cat-row ${over ? 'over' : ''}" data-act="edit-cat" data-id="${c.id}"><span class="disc">${ico(catIcon(c))}</span>
+        return `<button class="row-btn cat-row ${over ? 'over' : ''}" data-act="edit-cat" data-id="${c.id}"><span class="disc ${catCls(c)}">${ico(catIcon(c))}</span>
           <span class="grow"><span class="two-l"><span>${esc(c.name)}</span><span class="amt">${money(s)}</span></span>
           ${b && !c.archived ? `<span class="bar"><i data-pct="${pct(s, b)}"></i></span>` : ''}
           <small class="${over ? 'late' : ''}">${c.archived ? 'Archiviata' : over ? `${money(s - b)} oltre il budget` : b ? `su ${money(b)}` : 'Nessun budget'}</small></span>${chev()}</button>`
       }).join('')}</div>
       <div class="stack"><button class="primary" data-act="new-cat">Nuova categoria</button></div>`
+  },
+
+  async colori (v) {
+    const base = [['Casa', 'home', 'marrone'], ['Spesa', 'grocery', 'verde'], ['Ristoranti', 'restaurant', 'arancio'], ['Trasporti', 'transport', 'lilla'], ['Svago', 'leisure', 'lime']]
+    const parts = [30, 24, 18, 14, 14]
+    const ring = (col) => { let a = -0.9; return `<svg viewBox="0 0 160 160" aria-hidden="true">${parts.map((p, i) => { const w = p / 50 * Math.PI; const out = `<path class="c${i + 1} ${col ? 'h-' + base[i][2] : ''}" d="${slicePath(a + 0.025, a + w - 0.025)}"/>`; a += w; return out }).join('')}</svg>` }
+    const card = (k, title, sub) => `<label class="style-card"><input type="radio" name="cat-style" value="${k}" ${(state.profile.cat_style || 'blu') === k ? 'checked' : ''}><span class="two-l"><span><strong>${title}</strong><small>${sub}</small></span><i class="radio" aria-hidden="true"></i></span>
+      <span class="style-show" aria-hidden="true">${ring(k === 'colori')}<span>${base.map(([n, i, h]) => `<span class="tag ${k === 'colori' ? 'kc h-' + h : ''}">${ico(i, 'xs')}<span>${n}</span></span>`).join('')}</span></span></label>`
+    v.innerHTML = `
+      ${pageTop('Colori delle categorie', backTo('impostazioni'))}
+      ${card('blu', 'Blu', 'Più è scuro, più hai speso')}${card('colori', 'Colorate', 'Un colore per ogni categoria')}
+      <p class="hint muted">Puoi cambiare quando vuoi. Le spese restano uguali.</p>`
   },
 
   async valuta (v) {
@@ -1116,7 +1142,7 @@ const VIEWS = {
     const last = catOf(all.at(-1)?.category_id)
     v.innerHTML = `
       ${pageTop(name, `<button class="round back" data-act="merchant-back" aria-label="Indietro">${ico('chevron-left')}</button>`, state.admin && m ? `<button class="outline" data-act="edit-merchant" data-id="${m.id}">Modifica</button>` : '')}
-      <div class="merchant-head">${icon(m, 'lg', catIcon(cat || last))}<div class="grow">
+      <div class="merchant-head">${icon(m, 'lg ' + catCls(cat || last), catIcon(cat || last))}<div class="grow">
         ${cat ? catTag(cat) : ''}
         ${m && ownCat(m) ? '<p class="hint muted">Categoria scelta da te</p>' : ''}
         ${m ? `<p class="hint muted">Riconosce: ${m.aliases.map(a => esc(a.label)).join(', ')}</p>` : '<p class="hint muted">Nome così come arriva dalla carta</p>'}
@@ -1183,7 +1209,7 @@ function txRow (t, selecting = false, withDate = false) {
   if (selecting) {
     return `<label class="tx sel"><input type="checkbox" data-sel="${t.id}" ${state.selected.has(t.id) ? 'checked' : ''}>${inner}</label>`
   }
-  return `<button class="tx" data-act="tx" data-id="${t.id}">${inc ? `<span class="disc in">${ico('banknote-arrow-up')}</span>` : icon(m, '', catIcon(c))}${inner}</button>`
+  return `<button class="tx" data-act="tx" data-id="${t.id}">${inc ? `<span class="disc in">${ico('banknote-arrow-up')}</span>` : icon(m, catCls(c), catIcon(c))}${inner}</button>`
 }
 
 // importo con segno: "−45,00 €" se negativo
@@ -1460,7 +1486,7 @@ async function openDetail (id) {
   const flag = inc ? '' : t.needs_review ? ['Controlla la categoria', 'L’ha scelta Quid: se è giusta conferma, altrimenti cambiala qui sotto.', 'Conferma'] : t.to_verify ? ['Da verificare', 'È un esercente che vuoi controllare sempre.', 'È corretta'] : ''
   const s = openSheet(`<div class="page">
     ${head(inc ? 'Entrata' : 'Spesa', '<button type="button" class="outline" data-edit>Modifica</button>')}
-    <div class="detail">${inc ? `<span class="disc in lg">${ico('banknote-arrow-up')}</span>` : icon(m, 'lg', catIcon(c))}
+    <div class="detail">${inc ? `<span class="disc in lg">${ico('banknote-arrow-up')}</span>` : icon(m, 'lg ' + catCls(c), catIcon(c))}
       <h2>${esc(name)}</h2><strong class="${inc ? 'plus' : ''}">${inc ? '+' : '−'}${money(t.amount)}</strong>
       <p>${esc([{ applepay: 'Aggiunta da Apple Pay', recurring: 'Spesa ricorrente' }[t.source] || 'Aggiunta a mano', foreign(t)].filter(Boolean).join(' · '))}</p></div>
     ${flag ? `<div class="flag">${ico('circle-alert')}<span class="grow">${flag[0]}<small>${flag[1]}</small></span><button type="button" class="primary mini" data-ok>${flag[2]}</button></div>` : ''}
@@ -1622,25 +1648,89 @@ function openRec (r) {
 }
 
 function openCat (c) {
+  // per una categoria nuova propone il primo colore non ancora usato
+  const usedHues = activeCats().map(catColor)
+  const now = { icon: c ? catIcon(c) : 'tag', color: c ? catColor(c) : Object.keys(HUES).find(h => !usedHues.includes(h)) || 'grigio' }
   const s = openSheet(`<form>
     ${head(c ? 'Modifica categoria' : 'Nuova categoria')}
-    ${c ? `<div class="detail"><span class="disc lg">${ico(catIcon(c))}</span></div>` : ''}
+    <div class="detail"><span class="disc lg kc h-${now.color}" data-show>${ico(now.icon)}</span></div>
     <div class="f"><label for="name">Nome</label><input id="name" name="name" maxlength="40" required value="${esc(c?.name)}"></div>
+    <fieldset class="f picks"><legend>Icona</legend><div class="icons">${Object.entries(CAT_PICK).map(([k, l]) => `<label><input type="radio" name="icon" value="${k}" aria-label="${l}" ${k === now.icon ? 'checked' : ''}><span>${ico(k)}</span></label>`).join('')}</div></fieldset>
+    <fieldset class="f picks"><legend>Colore</legend><div class="swatches hues">${Object.entries(HUES).map(([k, l]) => `<label class="h-${k}"><input type="radio" name="color" value="${k}" aria-label="${l}" ${k === now.color ? 'checked' : ''}><span></span></label>`).join('')}</div>${colourful() ? '' : '<p class="muted">Si vede solo se scegli le categorie colorate in Opzioni.</p>'}</fieldset>
     <div class="f"><label for="budget">Budget al mese in ${esc(state.currency)} (facoltativo)</label><input id="budget" name="budget" inputmode="none" data-keypad autocomplete="off" placeholder="Nessun budget" value="${esc(amountInput(c?.budget))}"></div>
     ${c ? `<div class="group gap-top"><label class="check"><input class="sw" type="checkbox" name="archived" ${c.archived ? 'checked' : ''}><span>Archiviata<small>Le spese passate la tengono, ma non compare più nelle scelte</small></span></label></div>` : ''}
     <div class="err" hidden></div>
-    <div class="sheet-foot"><button class="primary" type="submit">Salva</button></div>
+    <div class="sheet-foot"><button class="primary" type="submit">${c ? 'Salva' : 'Aggiungi categoria'}</button></div>
   </form>`, async (fd) => {
     const raw = fd.get('budget').trim()
     const budget = raw ? parseAmount(raw) : null
-    if (raw && !(budget >= 0)) throw new Error('Budget non valido')
-    const row = { name: fd.get('name').trim(), budget }
+    const bad = (field, text) => Object.assign(new Error(text), { field })
+    if (raw && !(budget >= 0)) throw bad('budget', 'Budget non valido')
+    const name = fd.get('name').trim()
+    if (!name) throw bad('name', 'Scrivi un nome')
+    if (state.cats.some(x => x.id !== c?.id && x.name.toLowerCase() === name.toLowerCase())) throw bad('name', 'Hai già una categoria con questo nome')
+    const row = { name, budget }
+    // chi non tocca icona e colore tiene quelli predefiniti
+    if (!c || fd.get('icon') !== now.icon) row.icon = fd.get('icon')
+    if (!c || fd.get('color') !== now.color) row.color = fd.get('color')
     if (c) row.archived = fd.get('archived') === 'on'
-    else row.position = state.cats.length + 1
+    else row.position = Math.max(0, ...state.cats.map(x => x.position)) + 1
     await api.saveCategory(c ? { id: c.id, ...row } : row)
     s.close()
     refresh()
   })
+  const f = s.querySelector('form')
+  f.addEventListener('change', () => {
+    const show = f.querySelector('[data-show]')
+    show.className = `disc lg kc h-${f.elements.color.value}`
+    show.querySelector('use').setAttribute('href', '#i-' + f.elements.icon.value)
+  })
+}
+
+// ---- nome e foto
+const FACES = { blu: 'Blu', celeste: 'Celeste', arancio: 'Arancio', tenue: 'Azzurro chiaro', notte: 'Blu notte' }
+function openProfile () {
+  const p = { ...state.profile, initials: state.profile.initials || 'blu' }
+  const s = openSheet(`<form>
+    ${head('Modifica profilo')}
+    <div class="who"><span data-face></span><button type="button" class="mini" data-photo></button></div>
+    <div class="f"><label for="name">Nome</label><input id="name" name="name" maxlength="60" autocomplete="name" placeholder="Come ti chiami" value="${esc(p.name)}"></div>
+    <fieldset class="f picks"><legend></legend><div class="faces">${Object.entries(FACES).map(([k, l]) => `<label><input type="radio" name="initials" value="${k}" aria-label="${l}" ${k === p.initials ? 'checked' : ''}><span class="disc a-${k}"></span></label>`).join('')}</div></fieldset>
+    <p class="hint muted">Gli altri utenti non vedono nome e foto. Restano nel tuo account, separati dalle spese.</p>
+    <div class="err" hidden></div>
+    <div class="sheet-foot"><button class="primary" type="submit">Salva</button></div>
+  </form>`, async () => {
+    await api.saveProfile({ name: p.name?.trim() || null, avatar: p.avatar || null, initials: p.initials })
+    s.close()
+    refresh()
+  })
+  const f = s.querySelector('form')
+  const draw = () => {
+    f.querySelector('[data-face]').innerHTML = face(p)
+    f.querySelector('[data-photo]').textContent = p.avatar ? 'Cambia foto' : 'Aggiungi foto'
+    f.querySelector('legend').textContent = p.avatar ? 'Oppure usa le iniziali' : 'Colore delle iniziali'
+    f.querySelectorAll('.faces .disc').forEach(d => { d.textContent = initials(p) })
+    f.querySelector('.faces').classList.toggle('off', !!p.avatar)
+  }
+  draw()
+  f.addEventListener('input', (e) => { if (e.target.name === 'name') { p.name = e.target.value; draw() } })
+  // click e non change: con una foto, toccare il colore già scelto torna alle iniziali
+  f.querySelector('.faces').addEventListener('click', (e) => { if (e.target.name === 'initials') { p.initials = e.target.value; p.avatar = null; draw() } })
+  f.querySelector('[data-photo]').addEventListener('click', () => photoMenu(!!p.avatar, (url) => { p.avatar = url; draw() }))
+}
+function photoMenu (has, done) {
+  const el = document.createElement('dialog')
+  el.className = 'ask'
+  const pickFile = (icon, text, extra = '') => `<label class="row-btn"><input class="vh" type="file" accept="image/*" ${extra}><span class="disc">${ico(icon)}</span><span class="grow">${text}</span></label>`
+  el.innerHTML = `<div class="ask-in"><h2>Foto del profilo</h2><div class="group">
+    ${pickFile('image', 'Scegli dalla libreria')}${pickFile('camera', 'Scatta una foto', 'capture="user"')}
+    ${has ? `<button class="row-btn del" value="via"><span class="disc del">${ico('trash-2')}</span><span class="grow">Rimuovi foto<small>Torni alle iniziali</small></span></button>` : ''}</div>
+    <button value="">Annulla</button></div>`
+  document.body.append(el)
+  el.showModal()
+  el.addEventListener('close', () => el.remove())
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b?.value === 'via') done(null); if (b || e.target === el) el.close() })
+  el.addEventListener('change', (e) => { const file = e.target.files?.[0]; if (file) guard(async () => { el.close(); done(await readPhoto(file)) }) })
 }
 
 // ---- scelta del mese
@@ -1684,7 +1774,17 @@ function showMerchant (key) {
 }
 
 // riduce l'immagine scelta a 96px e la trasforma in testo: resta nel tuo database, nessun indirizzo esterno
-async function readLogo (file) {
+async function readPhoto (file) {
+  const img = await loadImage(file)
+  const c = document.createElement('canvas'); c.width = c.height = 256
+  const g = c.getContext('2d')
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256)
+  const side = Math.min(img.naturalWidth, img.naturalHeight)
+  g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256)
+  for (const q of [0.85, 0.7, 0.5]) { const url = c.toDataURL('image/jpeg', q); if (url.length <= 80000) return url }
+  throw new Error('Foto troppo pesante: provane un’altra')
+}
+async function loadImage (file) {
   const src = await new Promise((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('Immagine non leggibile'))
@@ -1693,6 +1793,10 @@ async function readLogo (file) {
   const img = new Image()
   img.src = src
   try { await img.decode() } catch { throw new Error('Immagine non leggibile') }
+  return img
+}
+async function readLogo (file) {
+  const img = await loadImage(file)
   const c = document.createElement('canvas'); c.width = c.height = 96
   const g = c.getContext('2d')
   g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96)
@@ -2043,6 +2147,7 @@ function openDeleteAccount () {
 
 // l'account non c'è più: toglie da questo dispositivo accesso, chiave e notifiche. Nessun errore deve fermarlo
 async function forgetDevice () {
+  state.profile = {}
   state.cats = []; state.inbox = []; state.allTx = null; state.tx.clear()
   setKey('')
   if (isDemo) return
@@ -2164,6 +2269,7 @@ const ACTIONS = {
   'new-rec': () => openRec(null),
   'edit-cat': (id) => openCat(state.cats.find(c => c.id === id)),
   'new-cat': () => openCat(null),
+  'edit-profile': () => openProfile(),
   'edit-method': (id) => openMethod(state.methods.find(m => m.id === id)),
   'new-method': () => openMethod(null),
   'new-token': () => openNewToken(),
@@ -2272,6 +2378,17 @@ $app.addEventListener('change', (e) => {
     return
   }
   if (e.target.name === 'base-currency') { guard(() => changeCurrency(e.target.value)); return }
+  if (e.target.name === 'cat-style') {
+    const v = e.target.value; const old = state.profile.cat_style
+    const show = (x) => { state.profile.cat_style = x; if (state.view === 'colori') render() }
+    // si riscrive dopo il salvataggio: un aggiornamento partito nel frattempo può aver riletto il valore vecchio
+    guard(async () => {
+      try { await api.saveProfile({ cat_style: v }) } catch (x) { show(old); throw x }
+      show(v)
+      toast(v === 'colori' ? 'Categorie colorate' : 'Categorie in blu')
+    })
+    return
+  }
   const f = e.target.dataset?.mf
   if (f) { state.mf[f] = e.target.value; render(); return }
   const id = e.target.dataset?.sel
