@@ -1,5 +1,5 @@
 // Guida pubblica: nessun dato personale. Il token non passa mai da qui, si copia solo dall'app.
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612162247'
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=202612221054'
 
 const HELP = 'hello@giampaolozirone.com'
 const RPC = SUPABASE_URL + '/rest/v1/rpc/'
@@ -21,7 +21,7 @@ const sw = (on) => `<span class="sw${on ? ' on' : ''}" role="img" aria-label="${
 const v = (t) => `<span class="var">${t}</span>`
 const icon = (name) => `<span class="ic ${name}" aria-hidden="true"></span>`
 const editor = (body, caption) => `<figure><div class="phone"><div class="title">${icon('back')}<b>Quid</b><i></i></div>${body}<div class="drawer"><span>${L('Cerca', 'Search')}</span><span class="info">i</span></div></div><figcaption>${caption}</figcaption></figure>`
-const svg = (d) => `<svg viewBox="0 0 40 40" fill="none" stroke="#000" stroke-width="1.5" aria-hidden="true">${d}</svg>`
+const svg = (d) => `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${d}</svg>`
 
 const flow = () => `<figure><div class="flow">
   <div>${svg('<rect x="4" y="10" width="32" height="21" rx="3"/><path d="M4 17h32M9 25h8"/>')}<strong>${L('Paghi', 'You pay')}</strong>${L('con Apple Pay', 'with Apple Pay')}</div><i></i>
