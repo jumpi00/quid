@@ -1,8 +1,8 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221113'
-import { createApi } from './api.js?v=202612221113'
-import { createDemoApi } from './demo.js?v=202612221113'
-import { ico, sprite } from './icone.js?v=202612221113'
-import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221113'
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=202612221127'
+import { createApi } from './api.js?v=202612221127'
+import { createDemoApi } from './demo.js?v=202612221127'
+import { ico, sprite } from './icone.js?v=202612221127'
+import { CHARTS, chosen, choose, carousel, mount } from './grafici.js?v=202612221127'
 
 // guida con disegni (IT/EN): pagina pubblica, che l'app apre sopra la schermata corrente
 const GUIDE_URL = 'guida/'
@@ -62,6 +62,8 @@ const formats = {}
 const money = (n, cur = state.currency) => (formats[cur] ||= new Intl.NumberFormat('it-IT', { style: 'currency', currency: cur, useGrouping: 'always' })).format(Number(n) || 0)
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AED', 'ALL', 'AUD', 'BRL', 'CAD', 'CNY', 'CZK', 'DKK', 'EGP', 'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JPY', 'KRW', 'MAD', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'RON', 'RSD', 'SEK', 'SGD', 'THB', 'TND', 'TRY', 'VND', 'ZAR']
 const curNames = new Intl.DisplayNames('it', { type: 'currency' })
+const symbol = (c) => (0).toLocaleString('it-IT', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0, minimumFractionDigits: 0 }).replace(/[\d\s.,]/g, '') || c
+const curLabel = (c) => symbol(c) === c ? c : `${symbol(c)} ${c}`
 const curOptions = (sel) => [...new Set([sel, ...CURRENCIES])].map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)} · ${esc(curNames.of(c))}</option>`).join('')
 // cambio medio delle banche centrali: al servizio arrivano solo le due valute e la data
 const rates = {}
@@ -91,11 +93,30 @@ const catOf = (id) => state.cats.find(c => c.id === id) || null
 // le icone seguono il nome originale della categoria, così restano giuste anche se la rinomini
 const CAT_ICONS = { Spesa: 'grocery', 'Ristoranti e bar': 'restaurant', Ristoranti: 'restaurant', Trasporti: 'transport', Casa: 'home', Bollette: 'utilities', Abbonamenti: 'subscription', Salute: 'health', Shopping: 'shopping', Svago: 'leisure', Viaggi: 'travel', Regali: 'gift', Altro: 'other' }
 const catIcon = (c) => !c ? 'circle-alert' : CAT_ICONS[c.base] || CAT_ICONS[c.name] || 'tag'
-const catTag = (c) => `<span class="tag">${ico(catIcon(c), 'xs')}<span>${esc(c?.name || 'Da categorizzare')}</span></span>`
+const catTag = (c, warn = false) => `<span class="tag ${warn ? 'warn' : ''}">${ico(warn ? 'circle-alert' : catIcon(c), 'xs')}<span>${esc(c?.name || 'Da categorizzare')}</span>${warn ? '<span class="vh">, da controllare</span>' : ''}</span>`
 const methodIcon = (m) => ({ cash: 'coins', account: 'landmark' })[m?.type] || 'credit-card'
 const activeCats = () => state.cats.filter(c => !c.archived)
 const activeMethods = () => state.methods.filter(m => !m.archived)
 const methodName = (id) => state.methods.find(m => m.id === id)?.name || ''
+// colore scelto dall'utente per ogni metodo; senza scelta è il verde del disegno
+const METHOD_COLORS = { verde: 'Verde', turchese: 'Turchese', azzurro: 'Azzurro', blu: 'Blu', viola: 'Viola', rosa: 'Rosa', arancio: 'Arancio', grigio: 'Grigio' }
+const methodColor = (m) => m && Object.hasOwn(METHOD_COLORS, m.color || '') ? m.color : 'verde'
+// il metodo di una spesa: quello collegato, oppure quello con il nome contenuto nella carta (come match_method in SQL)
+const methodOf = (t) => {
+  if (t.kind === 'income') return null
+  const own = state.methods.find(m => m.id === t.method_id)
+  if (own || !t.card) return own || null
+  const card = normMerchant(t.card)
+  return activeMethods().filter(m => normMerchant(m.name) && card.includes(normMerchant(m.name))).sort((a, b) => b.name.length - a.name.length)[0] || null
+}
+const payName = (t) => methodOf(t)?.name || t.card || SOURCE[t.source]
+// "carta + nome" nel colore del metodo; se il metodo non c'è resta grigio
+const payTag = (t) => {
+  const m = methodOf(t)
+  if (m) return `<span class="pay m-${methodColor(m)}">${ico(methodIcon(m), 'xs')}<span>${esc(m.name)}</span></span>`
+  if (t.card || t.source === 'applepay') return `<span class="pay">${ico('credit-card', 'xs')}<span>${esc(t.card || 'Apple Pay')}</span></span>`
+  return ''
+}
 const FREQ = { weekly: 'Ogni settimana', monthly: 'Ogni mese', yearly: 'Ogni anno' }
 // "il 5 di ogni mese" / "ogni lunedì" / "ogni anno il 5 dicembre", a partire dalla data di pagamento
 function payDay (r) {
@@ -147,7 +168,9 @@ const catPick = (selected, attrs) => {
 document.addEventListener('change', (e) => {
   const name = e.target.selectedOptions?.[0]?.dataset.ico
   if (name) e.target.closest('.pick, .cover')?.querySelector('use')?.setAttribute('href', '#i-' + name)
-  if (e.target.name === 'currency') e.target.closest('.pick').querySelector('span').textContent = e.target.value
+  if (e.target.name === 'method') { const f = e.target.closest('.pay-with'); if (f) f.className = f.className.replace(/m-\w+/, 'm-' + e.target.selectedOptions[0].dataset.color) }
+  if (e.target.name === 'currency') e.target.closest('.pick').querySelector('span').textContent = curLabel(e.target.value)
+  if (e.target.matches('.nice input')) e.target.nextElementSibling.textContent = niceDate(e.target.value)
 })
 // chiave di raggruppamento: la scheda, oppure il nome così come arriva dalla carta
 const merchantKey = (text) => { const m = merchantOf(text); return m ? 'm:' + m.id : 'n:' + normMerchant(text) }
@@ -179,19 +202,37 @@ function recDate (start, freq, idx) {
 }
 
 let toastTimer
-function toast (msg) {
+function toast (msg, icon = 'check') {
   document.querySelector('.toast')?.remove()
   const el = document.createElement('div')
   el.className = 'toast'
   el.setAttribute('role', 'status')
-  el.textContent = msg
-  document.body.append(el)
+  el.innerHTML = `${ico(icon)}<span>${esc(msg)}</span>`
+  // dentro una pagina aperta sopra le altre, altrimenti resterebbe nascosto dietro
+  ;($sheet.open ? $sheet : document.body).append(el)
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => el.remove(), 3000)
 }
 
+// domanda dal basso, al posto della finestra del telefono: il testo fino al ? è il titolo.
+// Senza "yes" è solo una spiegazione, con un pulsante per chiuderla
+function ask (text, yes, danger = true) {
+  const at = text.search(/[?:]/) + 1
+  const el = document.createElement('dialog')
+  el.className = 'ask'
+  el.innerHTML = `<div class="ask-in"><button class="round x" value="" aria-label="Chiudi">${ico('x')}</button>
+    <h2>${esc(text.slice(0, at).replace(/:$/, ''))}</h2>${text.slice(at).trim() ? `<p>${esc(text.slice(at).trim())}</p>` : ''}
+    ${yes ? `<button class="${danger ? 'delete' : 'primary'}" value="si">${esc(yes)}</button><button value="">Annulla</button>` : '<button value="">Ho capito</button>'}</div>`
+  document.body.append(el)
+  el.showModal()
+  return new Promise(resolve => {
+    el.addEventListener('close', () => { resolve(el.returnValue === 'si'); el.remove() })
+    el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b || e.target === el) el.close(b?.value || '') })
+  })
+}
+
 async function guard (fn) {
-  try { return await fn() } catch (e) { console.error(e); toast(e.message || 'Errore') }
+  try { return await fn() } catch (e) { console.error(e); toast(e.message || 'Errore', 'circle-alert') }
 }
 
 // ---------------------------------------------------------------- avvio e accesso
@@ -555,7 +596,7 @@ function gate (html, { icon = '', back = '', small = false } = {}) {
   renderTurn++
   paint(true)
   $app.className = 'login'
-  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221113" alt="Quid">`
+  const mid = icon ? `<span class="gate-mid">${ico(icon)}</span>` : `<img class="gate-mid logo" src="icons/logo.svg?v=202612221127" alt="Quid">`
   $app.innerHTML = `<div class="gate"><div class="gate-top ${small ? 'small' : ''}">${back ? `<button type="button" class="round back" ${back}>${ico('chevron-left')}</button>` : ''}<div class="gate-ring">${small ? '' : ring()}${mid}</div></div><div class="gate-sheet">${html}</div></div>`
   scrollTo(0, 0)
 }
@@ -606,8 +647,8 @@ function toggleAdd (open = !document.querySelector('.add-menu')) {
   if (!open) return
   $app.insertAdjacentHTML('beforeend', `<div class="veil" data-act="add-close"></div>
     <div class="add-menu" role="menu">
-      <button class="row-btn" role="menuitem" data-act="new-tx" data-id="expense"><span class="disc out">${ico('banknote-arrow-down')}</span><span class="grow">Spesa<small>Qualcosa che hai pagato</small></span></button>
-      <button class="row-btn" role="menuitem" data-act="new-tx" data-id="income"><span class="disc in">${ico('banknote-arrow-up')}</span><span class="grow">Entrata<small>Stipendio, rimborso, regalo</small></span></button>
+      <button class="row-btn" role="menuitem" data-act="new-tx" data-id="expense"><span class="disc out">${ico('arrow-up-right')}</span><span class="grow">Spesa<small>Qualcosa che hai pagato</small></span></button>
+      <button class="row-btn" role="menuitem" data-act="new-tx" data-id="income"><span class="disc ok">${ico('arrow-down-left')}</span><span class="grow">Entrata<small>Stipendio, rimborso, regalo</small></span></button>
     </div>`)
   $app.querySelector('.add-menu button').focus({ preventScroll: true, focusVisible: false })
 }
@@ -665,6 +706,13 @@ async function monthData () {
   }
 }
 
+// le "i" del disegno: spiegano da dove arriva il numero
+const WHY = {
+  soldi: 'I tuoi soldi: entrate e spese del mese scelto in alto. In Dettagli trovi il report con risparmio, budget e categorie.',
+  in: 'Entrate: tutto quello che hai aggiunto come entrata in questo mese, per esempio stipendio o rimborsi. Si aggiungono con + → Entrata.',
+  out: 'Spese: tutte le spese del mese già registrate. Le ricorrenti da confermare si contano solo dopo la conferma.'
+}
+const why = (k) => `<button class="why" data-act="why" data-id="${k}" aria-label="Che cos’è?">${ico('info-o', 's')}</button>`
 const monthPill = () => `<button class="month-pill" data-act="pick-month" aria-label="Cambia mese"><span class="cap">${esc(monthName(state.month, { month: 'long', year: 'numeric' }))}</span>${ico('chevron-down', 's')}</button>`
 
 // ---- ciambella: le prime 5 categorie, il resto a righe
@@ -704,6 +752,17 @@ function donut (d) {
   </div>`
 }
 
+// colonne degli ultimi 6 mesi: toccandone una si va a quel mese
+function barsHtml (six) {
+  const max = Math.max(...six.map(x => x.spent), 1)
+  return `<div class="bars">${six.map((x, i) => {
+    const h = x.spent ? Math.max(x.spent / max * 88, 4) : 1
+    return `<button class="${i === 5 ? 'on' : ''}" data-act="go-month" data-id="${iso(x.d)}" aria-label="${esc(monthName(x.d, { month: 'long', year: 'numeric' }))}: ${esc(money(x.spent))}"><span class="n">${i === 5 && x.spent ? Math.round(x.spent).toLocaleString('it-IT', { useGrouping: 'always' }) : ''}</span><svg viewBox="0 0 40 88" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="${(88 - h).toFixed(1)}" width="40" height="${h.toFixed(1)}" rx="3"/></svg><span class="cap">${esc(monthName(x.d, { month: 'short' }))}</span></button>`
+  }).join('')}</div>`
+}
+const versus = (d, now, prev) => { const diff = now - prev; return `<em>${Math.abs(diff) >= 0.005 ? `${money(Math.abs(diff))} ${diff > 0 ? 'in più' : 'in meno'} rispetto` : 'Come'} ${d.isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(d.prevName)}</em>` }
+const average = (list) => list.length ? `<p class="info-line">Media ${list.length === 1 ? 'del mese' : `dei ${list.length} mesi`} prima: ${money(list.reduce((s, x) => s + x.spent, 0) / list.length)}</p>` : ''
+
 const VIEWS = {
   async mese (v) {
     const d = await monthData()
@@ -713,7 +772,7 @@ const VIEWS = {
     const pending = state.inbox.length
     const sel = state.selecting
     const pct = d.prevTotal ? Math.round((d.total - d.prevTotal) / d.prevTotal * 100) : 0
-    const tile = (cls, icon, label, value) => `<div class="tile"><span class="disc ${cls}">${ico(icon)}</span><span>${label}</span><strong>${value}</strong></div>`
+    const tile = (cls, icon, label, value) => `<div class="tile"><span class="disc ${cls}">${ico(icon)}</span><span>${label}${why(cls)}</span><strong>${value}</strong></div>`
     v.innerHTML = `
       <div class="hero">
         <div class="hero-top">
@@ -721,25 +780,26 @@ const VIEWS = {
           ${monthPill()}
           <button class="round ${pending ? 'dot-red' : ''}" data-nav="inbox" aria-label="Conferme${pending ? ': ' + count(pending, 'spesa', 'spese') : ''}">${ico('bell')}</button>
         </div>
-        ${carousel(chosen(isDemo), d, { month: state.month, money, esc, donut: donut(d) })}
+        ${carousel(chosen(isDemo), d, { month: state.month, money, esc, toast: (m) => toast(m, 'info'), donut: donut(d) })}
       </div>
       <div class="sheet-up">
         <div class="search"><input id="q" type="search" placeholder="Cerca in tutte le spese" aria-label="Cerca in tutte le spese" autocomplete="off" enterkeyhint="search" value="${esc(state.query)}">${ico('search')}</div>
         <div id="search-results"></div>
         <div id="month-body">
           ${pending ? `<button class="notice" data-nav="inbox">${ico('circle-alert')}<span class="grow">${count(pending, 'spesa', 'spese')} da controllare<small>${esc([...new Set(state.inbox.map(t => payee(t) || 'Spesa'))].slice(0, 2).join(', '))}${pending > 2 ? '…' : ''}</small></span>${chev()}</button>` : ''}
-          <div class="section-head"><h3>I tuoi soldi</h3><button class="outline" data-nav="report">Dettagli${chev()}</button></div>
+          ${d.monthAll.length || d.prevTotal ? `<div class="section-head"><h3>I tuoi soldi${why('soldi')}</h3><button class="outline" data-nav="report">Dettagli${chev()}</button></div>
           <div class="cards">
             ${tile('in', 'banknote-arrow-up', 'Entrate', money(d.income))}
             ${tile('out', 'banknote-arrow-down', 'Spese', money(d.total))}
           </div>
-          ${d.prevTotal && d.total ? `<span class="compare">${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}% rispetto ${d.isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(d.prevName)}</span>` : ''}
-          <div class="section-head">
+          ${d.prevTotal && d.total ? `<span class="compare">${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}% rispetto ${d.isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(d.prevName)}</span>` : ''}` : ''}
+          ${d.monthAll.length ? '' : `<div class="nothing"><h2>Nessun movimento in questo mese</h2><p>${d.isCurrent ? 'Paga con Apple Pay o tocca + per aggiungere il primo.' : 'Tocca + per aggiungerne uno.'}</p>${d.isCurrent ? '<button data-nav="iphone">Collega Apple Pay</button>' : ''}</div>`}
+          ${d.monthAll.length ? `<div class="section-head">
             <h3>Movimenti</h3>
             ${d.monthAll.length ? `<button class="link" data-act="${sel ? 'sel-cancel' : 'sel-start'}">${sel ? 'Annulla' : 'Seleziona'}</button>` : ''}
-          </div>
+          </div>` : ''}
           ${sel ? '<div class="actions"><button data-act="sel-all">Seleziona tutte</button><button data-act="sel-month">Svuota il mese</button></div>' : ''}
-          ${[...days].map(([day, list]) => dayHead(day, list) + list.map(t => txRow(t, sel)).join('')).join('') || '<p class="empty">Nessun movimento in questo mese. Tocca + per aggiungerne uno.</p>'}
+          ${[...days].map(([day, list]) => dayHead(day, list) + list.map(t => txRow(t, sel)).join('')).join('') || ''}
         </div>
       </div>`
   },
@@ -747,23 +807,17 @@ const VIEWS = {
   async report (v) {
     const d = await monthData()
     const six = d.months.slice(1)
-    const max = Math.max(...six.map(x => x.spent), 1)
     const before = d.months.slice(0, 6).filter(x => x.spent > 0)
-    const diff = d.total - d.prevTotal
-    const short = (n) => Math.round(n).toLocaleString('it-IT', { useGrouping: 'always' })
     const tile = (label, value, n = 0) => `<div class="tile"><span>${label}</span><strong class="${n < 0 ? 'neg' : ''}">${value}</strong></div>`
-    const share = (r) => d.total && r.spent ? (Math.round(r.spent / d.total * 100) || '<1') + '% del totale' : 'Nessuna spesa'
+    const share = (r) => d.total && r.spent ? (Math.round(r.spent / d.total * 100) || '<1') + '%' : 'Nessuna spesa'
     v.innerHTML = `
       ${pageTop('Report', '', monthPill())}
       <div class="panel">
         <span>Speso nel mese</span>
         <strong>${money(d.total)}</strong>
-        ${d.prevTotal ? `<em>${diff ? `${money(Math.abs(diff))} ${diff > 0 ? 'in più' : 'in meno'} rispetto` : 'Come'} ${d.isCurrent ? 'allo stesso periodo di' : 'a'} ${esc(d.prevName)}</em>` : ''}
-        <div class="bars">${six.map((x, i) => {
-          const h = x.spent ? Math.max(x.spent / max * 88, 4) : 1
-          return `<button class="${i === 5 ? 'on' : ''}" data-act="go-month" data-id="${iso(x.d)}" aria-label="${esc(monthName(x.d, { month: 'long', year: 'numeric' }))}: ${esc(money(x.spent))}"><span class="n">${i === 5 && x.spent ? short(x.spent) : ''}</span><svg viewBox="0 0 40 88" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="${(88 - h).toFixed(1)}" width="40" height="${h.toFixed(1)}" rx="3"/></svg><span class="cap">${esc(monthName(x.d, { month: 'short' }))}</span></button>`
-        }).join('')}</div>
-        ${before.length ? `<p class="info-line">Media ${before.length === 1 ? 'del mese' : `dei ${before.length} mesi`} prima: ${money(before.reduce((s, x) => s + x.spent, 0) / before.length)}</p>` : ''}
+        ${d.prevTotal ? versus(d, d.total, d.prevTotal) : ''}
+        ${barsHtml(six)}
+        ${average(before)}
       </div>
       <div class="cards">
         ${tile('Entrate', d.income ? money(d.income) : '—')}
@@ -773,16 +827,41 @@ const VIEWS = {
       ${d.saving ? `<span class="compare">Risparmio medio (${count(d.saving.n, 'mese', 'mesi')}): ${signed(d.saving.avg)}</span>` : ''}
       ${!d.income ? '<p class="info-line">Aggiungi le entrate, per esempio lo stipendio, con + → Entrata: qui vedrai rimasto e risparmio.</p>' : ''}
       <div class="section-head"><h3>Per categoria</h3>${d.prevTotal ? `<span class="val">${d.isCurrent ? 'Stesso periodo di' : 'Rispetto a'} ${esc(d.prevName)}</span>` : ''}</div>
-      ${d.rows.length ? `<div class="group">${d.rows.map(r => `
-        <button class="row-btn cat-row ${r.budget && r.spent > r.budget ? 'over' : ''}" ${r.id ? `data-act="edit-cat" data-id="${r.id}"` : 'data-nav="inbox"'}>
+      ${d.rows.some(r => r.spent || r.prev) ? `<div class="group">${d.rows.filter(r => r.spent || r.prev).map(r => `
+        <button class="row-btn cat-row" ${r.id ? `data-act="cat" data-id="${r.id}"` : 'data-nav="inbox"'}>
           <span class="disc">${ico(catIcon(r.c))}</span>
           <span class="grow"><span class="two-l"><span>${esc(r.name)}</span><span class="amt">${money(r.spent)}</span></span>
-            ${r.budget ? `<span class="bar"><i data-pct="${Math.min(100, Math.round(r.spent / r.budget * 100))}"></i></span>` : ''}
-            <span class="two-l"><small class="${r.budget && r.spent > r.budget ? 'late' : ''}">${r.budget ? (r.spent > r.budget ? `${money(r.spent - r.budget)} oltre il budget` : `su ${money(r.budget)}`) : share(r)}</small>${r.prev ? `<small>${esc(deltaShort(r.spent, r.prev))}</small>` : ''}</span></span>
+            <span class="bar"><i data-pct="${d.total ? Math.round(r.spent / d.total * 100) : 0}"></i></span>
+            <span class="two-l"><small>${share(r)}${r.budget && r.spent > r.budget ? ` · <span class="late">${money(r.spent - r.budget)} oltre il budget</span>` : ''}</small>${r.prev ? `<small>${esc(deltaShort(r.spent, r.prev))}</small>` : ''}</span></span>
           ${chev()}
         </button>`).join('')}</div>` : '<p class="empty">Nessuna spesa questo mese.</p>'}
       <div class="section-head"><h3>Esercenti</h3><button class="link" data-act="merchants">Vedi tutti</button></div>
       ${groupBox(groupMerchants(d.tx).slice(0, 5).map(merchantRow), 'Nessun esercente questo mese.')}`
+  },
+
+  // una categoria nel mese: andamento, esercenti e spese
+  async categoria (v) {
+    const d = await monthData()
+    const c = catOf(state.catId)
+    const mine = d.range.filter(t => t.kind !== 'income' && t.category_id === state.catId)
+    const list = d.tx.filter(t => t.category_id === state.catId)
+    const months = d.months.map(x => ({ d: x.d, spent: mine.filter(t => t.occurred_on.startsWith(iso(x.d).slice(0, 8))).reduce((s, t) => s + Number(t.amount), 0) }))
+    const total = months[6].spent
+    const prev = d.rows.find(r => r.id === state.catId)?.prev || 0
+    const budget = Number(c?.budget) || 0
+    const shops = groupMerchants(list)
+    v.innerHTML = `
+      ${pageTop(c?.name || 'Categoria', backTo('report'), monthPill())}
+      <div class="panel">
+        <span>Speso a ${esc(monthName(state.month, { month: 'long', year: 'numeric' }))}</span>
+        <strong>${money(total)}</strong>
+        ${prev ? versus(d, total, prev) : ''}
+        ${barsHtml(months.slice(1))}
+        ${average(months.slice(0, 6).filter(x => x.spent > 0))}
+      </div>
+      <div class="group gap-top"><button class="row-btn cat-row ${budget && total > budget ? 'over' : ''}" data-act="edit-cat" data-id="${state.catId}"><span class="disc">${ico(catIcon(c))}</span><span class="grow">${budget ? `<span class="two-l"><span>Budget</span><span class="amt">${money(budget)}</span></span><span class="bar"><i data-pct="${Math.min(100, Math.round(total / budget * 100))}"></i></span><small class="${total > budget ? 'late' : ''}">${total > budget ? `${money(total - budget)} oltre il budget` : `${money(budget - total)} rimasti`}</small>` : 'Nessun budget<small>Tocca per aggiungerlo</small>'}</span>${chev()}</button></div>
+      ${shops.length ? `<h3>Dove spendi di più</h3>${groupBox(shops.slice(0, 5).map(merchantRow))}` : ''}
+      ${!list.length ? '<p class="empty gap-top">Nessuna spesa in questo mese.</p>' : state.catAll ? `<h3>${count(list.length, 'spesa', 'spese')}</h3>${list.map(t => txRow(t, false, true)).join('')}` : `<div class="stack"><button data-act="cat-all">${list.length === 1 ? 'Vedi la spesa' : `Vedi tutte le ${list.length} spese`}</button></div>`}`
   },
 
   async inbox (v) {
@@ -791,7 +870,7 @@ const VIEWS = {
     const pend = state.inbox.filter(t => t.status === 'pending')
     const review = state.inbox.filter(t => t.status !== 'pending' && t.needs_review)
     const verify = state.inbox.filter(t => t.status !== 'pending' && !t.needs_review && t.to_verify)
-    const headOf = (t, sub) => `<div class="head">${icon(merchantOf(t.merchant), '', catIcon(catOf(t.category_id)))}<span class="grow"><strong>${esc(payee(t) || 'Spesa')}</strong><small>${esc(sub)}</small></span><span class="amt">−${money(t.amount)}</span></div>`
+    const headOf = (t, sub, pay = '') => `<div class="head">${icon(merchantOf(t.merchant), '', catIcon(catOf(t.category_id)))}<span class="grow"><strong>${esc(payee(t) || 'Spesa')}</strong><small class="pay-line">${esc(sub)}${pay ? ' · ' + pay : ''}</small></span><span class="amt">−${money(t.amount)}</span></div>`
     v.innerHTML = `
       ${pageTop('Conferme', backTo('mese'))}
       ${!state.inbox.length ? '<p class="empty">Tutto in ordine: non c’è niente da controllare.</p>' : ''}
@@ -803,13 +882,12 @@ const VIEWS = {
             <button class="primary" data-act="confirm" data-id="${t.id}">Conferma</button>
             <button data-act="edit-pending" data-id="${t.id}">Modifica</button>
             <button data-act="skip" data-id="${t.id}">Salta</button>
-            ${t.recurring_id ? `<button class="quiet" data-act="stop-rec" data-id="${t.recurring_id}">Elimina ricorrenza</button>` : ''}
           </div>
         </article>`).join('')}
       ${review.length ? '<h3>Controlla la categoria</h3><p class="muted">Pagamenti Apple Pay con la categoria scelta in automatico. Confermando, Quid la ricorda per la prossima volta.</p>' : ''}
       ${review.map(t => `
         <article class="card" data-id="${t.id}">
-          ${headOf(t, `${SOURCE[t.source] || ''} · ${fmtShort(t.occurred_on)}${t.card ? ' · ' + t.card : ''}${t.to_verify ? ' · da verificare' : ''}`)}
+          ${headOf(t, fmtShort(t.occurred_on), payTag(t))}
           ${catPick(t.category_id, `name="category" aria-label="Categoria"`)}
           ${t.merchant ? `<label class="check"><input type="checkbox" name="remember" checked><span>Usa sempre questa categoria per “${esc(payee(t))}”</span></label>` : ''}
           <div class="actions">
@@ -820,7 +898,7 @@ const VIEWS = {
       ${verify.length ? '<h3>Esercenti che controlli sempre</h3>' : ''}
       ${verify.map(t => `
         <article class="card" data-id="${t.id}">
-          ${headOf(t, [SOURCE[t.source], fmtShort(t.occurred_on), catName(t.category_id), methodName(t.method_id) || t.card].filter(Boolean).join(' · '))}
+          ${headOf(t, `${fmtShort(t.occurred_on)} · ${catName(t.category_id)}`, payTag(t))}
           ${t.note ? `<p class="hint">${esc(t.note)}</p>` : ''}
           <div class="actions">
             <button class="primary" data-act="verify" data-id="${t.id}">È corretta</button>
@@ -874,7 +952,7 @@ const VIEWS = {
       <h3>Apple Pay e notifiche</h3>
       <div class="group">
         ${row('data-nav="iphone"', 'smartphone', 'iPhone collegati', last ? 'Ultimo uso ' + new Date(last).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '', tokens.length)}
-        ${row('data-act="guide"', 'info', 'Guida', 'Passo per passo, con disegni')}
+        ${row('data-act="guide"', 'book-open', 'Guida', 'Passo per passo, con disegni')}
         ${row('data-nav="notifiche"', 'bell', 'Notifiche', 'Nuovi pagamenti e scadenze')}
       </div>
       <h3>App</h3>
@@ -899,6 +977,7 @@ const VIEWS = {
     const on = state.vault === 'ok'
     v.innerHTML = `
       ${pageTop('Profilo', backTo(state.from.account || 'impostazioni'))}
+      <div class="who"><span class="disc" aria-hidden="true">${esc((state.email[0] || 'Q').toUpperCase())}</span><strong>${esc(state.email)}</strong></div>
       <h3>Accesso</h3>
       <div class="group">
         <div class="line"><span class="disc">${ico('mail')}</span><span class="grow">Email<small>${esc(state.email)}</small></span></div>
@@ -940,32 +1019,35 @@ const VIEWS = {
   async valuta (v) {
     v.innerHTML = `
       ${pageTop('Valuta predefinita', backTo('impostazioni'))}
-      <div class="f f-row cover"><span class="disc">${ico('coins')}</span><div class="grow"><label for="base-currency">Valuta</label><select id="base-currency">${curOptions(state.currency)}</select></div>${ico('chevron-down', 's')}</div>
-      <p class="hint muted">Totali, budget e ricorrenti sono in questa valuta. In ogni movimento puoi sceglierne un’altra: Quid la converte.</p>`
+      <p class="muted">Totali, budget e ricorrenti sono in questa valuta. In ogni movimento puoi sceglierne un’altra: Quid la converte.</p>
+      <div class="search"><input id="cq" type="search" placeholder="Cerca una valuta" aria-label="Cerca una valuta" autocomplete="off">${ico('search')}</div>
+      <div class="group gap-top">${[...new Set([state.currency, ...CURRENCIES])].map(c => `<label class="check cur"><input type="radio" name="base-currency" value="${c}" ${c === state.currency ? 'checked' : ''}><span class="disc sq">${esc(symbol(c))}</span><span>${esc(curNames.of(c))}<small>${c}</small></span></label>`).join('')}</div>`
   },
 
   async metodi (v) {
     v.innerHTML = `
       ${pageTop('Metodi di pagamento', backTo('impostazioni'))}
-      ${groupBox(state.methods.map(m => row(`data-act="edit-method" data-id="${m.id}"`, methodIcon(m), m.name, m.archived ? 'Archiviato' : METHOD_TYPES[m.type] || '')), 'Nessun metodo.')}
-      <div class="stack"><button class="primary" data-act="new-method">Nuovo metodo</button></div>
+      ${groupBox(state.methods.map(m => row(`data-act="edit-method" data-id="${m.id}"`, methodIcon(m), m.name, m.archived ? 'Archiviato' : METHOD_TYPES[m.type] || '', '', 'm-' + methodColor(m))), 'Nessun metodo.')}
+      <div class="stack"><button data-act="new-method">Aggiungi un metodo</button></div>
       <p class="hint muted">Solo nomi per riconoscerli, nessun dato della banca.</p>`
   },
 
   async verifica (v) {
     v.innerHTML = `
       ${pageTop('Da verificare sempre', backTo('impostazioni'))}
-      ${groupBox(state.watch.map(w => `<div class="line"><span class="disc">${ico('eye')}</span><span class="grow">${esc(w.label)}</span><button class="outline" data-act="unwatch" data-id="${w.id}">Rimuovi</button></div>`), 'Nessun esercente.')}
-      <div class="stack"><button class="primary" data-act="new-watch">Aggiungi esercente</button></div>
-      <p class="hint muted">I pagamenti Apple Pay e le ricorrenti automatiche di questi esercenti finiscono sempre in Conferme, anche se la categoria è già nota. Basta una parte del nome, per esempio “Amazon”.</p>`
+      <p class="muted">I pagamenti Apple Pay e le ricorrenti automatiche di questi esercenti aspettano sempre in Conferme, anche se la categoria è già nota.</p>
+      ${groupBox(state.watch.map(w => `<div class="line">${icon(merchantOf(w.label), '', 'eye')}<span class="grow">${esc(w.label)}</span><button class="mini" data-act="unwatch" data-id="${w.id}">Rimuovi</button></div>`), 'Nessun esercente.')}
+      <form id="watch-form"><div class="f"><label for="watch-label">Aggiungi un esercente</label><input id="watch-label" name="label" maxlength="60" required autocomplete="off" placeholder="Amazon, Enel, Trenitalia…"></div>
+      <p class="hint muted">Basta una parte del nome.</p>
+      <div class="stack"><button type="submit">Aggiungi</button></div></form>`
   },
 
   async iphone (v) {
     const tokens = await api.tokens()
     v.innerHTML = `
       ${pageTop('iPhone collegati', backTo('impostazioni'))}
-      ${groupBox(tokens.map(t => `<div class="line"><span class="disc">${ico('smartphone')}</span><span class="grow">${esc(t.label)}<small>${t.last_used_at ? 'Ultimo uso ' + esc(new Date(t.last_used_at).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })) : 'Mai usato'}</small></span><button class="outline" data-act="revoke" data-id="${t.id}">Revoca</button></div>`), 'Nessun iPhone collegato.')}
-      <div class="stack"><button class="primary" data-act="new-token">Collega un iPhone</button><button data-act="guide">Apri la guida</button></div>
+      ${groupBox(tokens.map(t => `<div class="line"><span class="disc">${ico('smartphone')}</span><span class="grow">${esc(t.label)}<small>${t.last_used_at ? 'Ultimo uso ' + esc(new Date(t.last_used_at).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })) : 'Mai usato'}</small></span><button class="danger mini" data-act="revoke" data-id="${t.id}">Revoca</button></div>`), 'Nessun iPhone collegato.')}
+      <div class="stack"><button data-act="new-token">Collega un iPhone</button><button class="link" data-act="guide">Apri la guida con i disegni</button></div>
       <p class="hint muted">Ogni iPhone collegato ha un token personale. Se perdi il telefono, revocalo.</p>`
   },
 
@@ -999,7 +1081,7 @@ const VIEWS = {
       all: ['', '9999'], month: [iso(new Date(y, mo, 1)), '9999'], prev: [iso(new Date(y, mo - 1, 1)), iso(new Date(y, mo, 0))],
       year: [`${y}-01-01`, '9999'], last12: [iso(new Date(y, mo - 11, 1)), '9999']
     }[f.period]
-    const payWith = (t) => methodName(t.method_id) || t.card || SOURCE[t.source]
+    const payWith = payName
     const list = all.filter(t => t.occurred_on >= range[0] && t.occurred_on <= range[1] &&
       (!f.cat || (t.category_id || 'none') === f.cat) && (!f.card || payWith(t) === f.card))
       .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at))
@@ -1027,7 +1109,7 @@ const VIEWS = {
         ${pick('data-mf="cat" aria-label="Categoria"', opt('', 'Categoria', f.cat) + [...new Set(all.map(t => t.category_id || 'none'))].map(c => opt(c, c === 'none' ? 'Da categorizzare' : catName(c), f.cat)).join(''), '', 'sm')}
         ${pick('data-mf="card" aria-label="Pagato con"', opt('', 'Carta', f.card) + [...new Set(all.map(payWith))].map(c => opt(c, c, f.card)).join(''), '', 'sm')}
       </div>
-      ${groupBox(list.map(t => `<button class="row-btn" data-act="edit" data-id="${t.id}"><span class="grow">${esc(parseDate(t.occurred_on).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }))}<small>${esc([payWith(t), foreign(t), t.needs_review ? 'da controllare' : ''].filter(Boolean).join(' · '))}</small></span><span class="amt">−${money(t.amount)}</span>${chev()}</button>`), 'Nessuna spesa con questi filtri.')}
+      ${groupBox(list.map(t => `<button class="row-btn" data-act="tx" data-id="${t.id}"><span class="grow">${esc(parseDate(t.occurred_on).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }))}<small class="pay-line">${payTag(t) || esc(SOURCE[t.source])}${[foreign(t), t.needs_review ? 'da controllare' : ''].filter(Boolean).map(x => ` · ${esc(x)}`).join('')}</small></span><span class="amt">−${money(t.amount)}</span>${chev()}</button>`), 'Nessuna spesa con questi filtri.')}
       ${state.admin && !m ? `<div class="stack"><button class="primary" data-act="new-merchant">Crea la scheda</button>${state.merchants.length ? '<button data-act="join-merchant">Unisci a una scheda</button>' : ''}</div>` : ''}`
   }
 }
@@ -1068,16 +1150,17 @@ function txRow (t, selecting = false, withDate = false) {
   const m = inc ? null : merchantOf(t.merchant)
   const c = catOf(t.category_id)
   const title = m?.name || t.merchant || (inc ? 'Entrata' : catName(t.category_id))
-  const how = inc ? '' : methodName(t.method_id) || t.card || SOURCE[t.source]
-  const flag = t.needs_review ? 'Da controllare' : t.to_verify ? 'Da verificare' : ''
-  const sub = [withDate ? fmtShort(t.occurred_on) : '', flag || how, foreign(t)].filter(Boolean).join(' · ')
-  const how$ = flag ? ico('circle-alert', 'xs') : how ? ico('corner-down-right', 'xs') + ico(methodIcon(state.methods.find(x => x.id === t.method_id)), 'xs') : ''
-  const inner = `<span class="tx-main"><span class="tx-title cut">${esc(title)}</span>${sub ? `<span class="tx-sub">${how$}<span>${esc(sub)}</span></span>` : ''}</span>
-    <span class="tx-side"><span class="amt ${inc ? 'plus' : ''}">${inc ? '+' : '−'}${money(t.amount)}</span>${inc ? `<span class="tag in">Entrata</span>` : catTag(c)}</span>`
+  const warn = !inc && (t.needs_review || t.to_verify)
+  // la freccia introduce sempre il metodo di pagamento; se non c'è, si dice da dove arriva la spesa
+  const pay = inc ? '' : payTag(t)
+  const extra = [withDate ? fmtShort(t.occurred_on) : '', foreign(t), inc || pay ? '' : SOURCE[t.source]].filter(Boolean).join(' · ')
+  const sub = (pay ? ico('corner-down-right', 'xs') + `<span class="vh">Pagato con</span>` + pay : '') + (extra ? `<span class="more">${pay ? '· ' : ''}${esc(extra)}</span>` : '')
+  const inner = `<span class="tx-main"><span class="tx-title cut">${esc(title)}</span>${sub ? `<span class="tx-sub">${sub}</span>` : ''}</span>
+    <span class="tx-side"><span class="amt ${inc ? 'plus' : ''}">${inc ? '+' : '−'}${money(t.amount)}</span>${inc ? `<span class="tag in">Entrata</span>` : catTag(c, warn)}</span>`
   if (selecting) {
     return `<label class="tx sel"><input type="checkbox" data-sel="${t.id}" ${state.selected.has(t.id) ? 'checked' : ''}>${inner}</label>`
   }
-  return `<button class="tx" data-act="edit" data-id="${t.id}">${inc ? `<span class="disc in">${ico('banknote-arrow-up')}</span>` : icon(m, '', catIcon(c))}${inner}</button>`
+  return `<button class="tx" data-act="tx" data-id="${t.id}">${inc ? `<span class="disc in">${ico('banknote-arrow-up')}</span>` : icon(m, '', catIcon(c))}${inner}</button>`
 }
 
 // importo con segno: "−45,00 €" se negativo
@@ -1127,7 +1210,8 @@ async function deleteIds (ids) {
 
 // ---------------------------------------------------------------- schede (dialog)
 
-function openSheet (html, onSubmit) {
+function openSheet (html, onSubmit, cls = '') {
+  $sheet.className = cls
   $sheet.innerHTML = html
   const form = $sheet.querySelector('form')
   const err = $sheet.querySelector('.err')
@@ -1136,66 +1220,116 @@ function openSheet (html, onSubmit) {
     e.preventDefault()
     const btn = form.querySelector('[type="submit"]')
     btn.disabled = true
+    form.querySelectorAll('.bad-text').forEach(x => x.remove())
+    form.querySelectorAll('.bad').forEach(x => x.classList.remove('bad'))
+    if (err) err.hidden = true
     try {
       await onSubmit(new FormData(form), form)
     } catch (x) {
-      if (err) { err.textContent = x.message; err.hidden = false } else toast(x.message)
+      const f = x.field && form.elements[x.field]?.closest('.f')
+      if (f) {
+        f.classList.add('bad')
+        f.insertAdjacentHTML('afterend', `<p class="bad-text" role="alert">${ico('circle-alert', 's')}${esc(x.message)}</p>`)
+        f.scrollIntoView({ block: 'center' })
+      } else if (err) { err.innerHTML = `${ico('circle-alert')}<span>${esc(x.message)}</span>`; err.hidden = false } else toast(x.message, 'circle-alert')
     } finally { btn.disabled = false }
   })
-  $sheet.showModal()
+  if (form) keypad(form)
+  form?.addEventListener('input', (e) => { const f = e.target.closest('.f.bad'); if (f) { f.classList.remove('bad'); f.nextElementSibling?.matches('.bad-text') && f.nextElementSibling.remove() } })
+  if (!$sheet.open) $sheet.showModal()
+  $sheet.scrollTop = 0   // si apre sempre dal titolo
   return $sheet
 }
 
 const head = (title, extra = '') => `<div class="top"><button type="button" class="round back" data-close aria-label="Indietro">${ico('chevron-left')}</button><h1>${esc(title)}</h1>${extra}</div>`
+// tastierino di Quid per gli importi: la tastiera del telefono resta solo per i testi
+function keypad (form) {
+  const fields = [...form.querySelectorAll('[data-keypad]')]
+  const foot = form.querySelector('.sheet-foot')
+  if (!fields.length || !foot) return
+  foot.insertAdjacentHTML('afterbegin', `<div class="keypad" role="group" aria-label="Tastierino" hidden>${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map(k => `<button type="button" tabindex="-1" data-k="${k}" ${k === ',' ? 'aria-label="Virgola"' : ''}>${k}</button>`).join('')}<button type="button" tabindex="-1" class="del" data-k="del" aria-label="Cancella">${ico('delete')}</button></div>`)
+  const pad = foot.firstElementChild
+  let field = fields[0]
+  const show = (on) => { pad.hidden = !on; foot.classList.toggle('pad', on) }
+  fields.forEach(f => {
+    f.inputMode = 'none'
+    f.addEventListener('focus', () => { field = f; show(true); requestAnimationFrame(() => f.setSelectionRange(f.value.length, f.value.length)) })
+    f.addEventListener('blur', () => show(false))
+  })
+  // qualunque altro campo toccato chiude il tastierino, anche se l'importo non aveva ancora il cursore
+  form.addEventListener('focusin', (e) => { if (!fields.includes(e.target) && !foot.contains(e.target)) show(false) })
+  // l'importo non perde il cursore mentre si toccano i tasti
+  pad.addEventListener('mousedown', (e) => e.preventDefault())
+  pad.addEventListener('click', (e) => {
+    const k = e.target.closest('button')?.dataset.k
+    if (!k) return
+    if (document.activeElement !== field) field.focus()
+    let a = field.selectionStart ?? field.value.length; const z = field.selectionEnd ?? a
+    const put = k === 'del' ? '' : k === ',' && !field.value ? '0,' : k
+    if (k === 'del' && a === z && a > 0) a--
+    const next = field.value.slice(0, a) + put + field.value.slice(z)
+    if (k !== 'del' && !/^\d{0,9}([.,]\d{0,2})?$/.test(next)) return
+    field.setRangeText(put, a, z, 'end')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  if (fields[0].autofocus) show(true)
+}
+const niceDate = (d) => {
+  if (!d) return 'Scegli il giorno'
+  const y = new Date(); y.setDate(y.getDate() - 1)
+  return d === todayIso() ? `Oggi, ${fmtShort(d)}` : d === iso(y) ? `Ieri, ${fmtShort(d)}` : parseDate(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+const dateField = (label, value) => `<div class="f"><label for="date">${label}</label><div class="date-wrap nice"><input id="date" name="date" type="date" required value="${esc(value)}"><span aria-hidden="true">${esc(niceDate(value))}</span>${ico('calendar-days')}</div></div>`
+const amountField = (value, cur, focus) => `<div class="f f-row"><div class="grow"><label for="amount">Importo</label>
+      <input id="amount" name="amount" class="big" inputmode="none" data-keypad autocomplete="off" required placeholder="0,00" value="${esc(amountInput(value))}" ${focus ? 'autofocus' : ''}></div>${cur}</div>`
 const catField = (selected) => `<div class="f only-expense"><label for="category">Categoria</label>${catPick(selected, 'id="category" name="category"')}</div>`
 
 function readAmount (fd, field = 'amount') {
   const amount = parseAmount(fd.get(field))
-  if (!(amount > 0 && amount < 1e9)) throw new Error('Importo non valido')
+  if (!(amount > 0 && amount < 1e9)) throw Object.assign(new Error('Scrivi un importo maggiore di zero'), { field })
   return amount
 }
 
 const methodField = (selected) => {
   const list = state.methods.filter(m => !m.archived || m.id === selected)
-  return `<div class="f f-row cover only-expense"><span class="disc">${ico(methodIcon(state.methods.find(m => m.id === selected)))}</span><div class="grow"><label for="method">Pagato con</label>
-    <select id="method" name="method"><option value="" data-ico="credit-card">Non indicato</option>${list.map(m => `<option value="${m.id}" data-ico="${methodIcon(m)}" ${m.id === selected ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>${ico('chevron-down', 's')}</div>`
+  const m = state.methods.find(x => x.id === selected)
+  return `<div class="f f-row cover pay-with only-expense m-${m ? methodColor(m) : 'none'}"><span class="disc">${ico(methodIcon(m))}</span><div class="grow"><label for="method">Pagato con</label>
+    <select id="method" name="method"><option value="" data-ico="credit-card" data-color="none">Non indicato</option>${list.map(m => `<option value="${m.id}" data-ico="${methodIcon(m)}" data-color="${methodColor(m)}" ${m.id === selected ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div><span class="change" aria-hidden="true">Cambia${ico('chevron-right', 's')}</span></div>`
 }
 
+const merchantLabel = (kind) => kind === 'income' ? 'Da dove arriva' : 'Esercente'
+const merchantHint = (kind) => kind === 'income' ? 'Stipendio, rimborso…' : 'Per esempio Esselunga'
+const noteField = (value) => `<label class="f note">${ico('plus')}<textarea id="note" name="note" rows="1" maxlength="500" placeholder="Aggiungi una nota" aria-label="Nota">${esc(value)}</textarea></label>`
+// per una spesa nuova propone il metodo usato nell'ultima aggiunta a mano
+const lastMethod = () => { const id = [...state.tx.values()].filter(t => t.source === 'manual' && t.method_id).sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1)?.method_id; return activeMethods().some(m => m.id === id) ? id : null }
+
 // mode: 'new' | 'edit' | 'confirm'
-function openTx (t, mode, newKind = 'expense') {
+function openTx (t, mode, newKind = 'expense', back = null) {
   const kind = t?.kind || newKind
-  const watched = t?.merchant && watchesFor(t.merchant).length ? watchesFor(t.merchant) : null
   const title = { new: kind === 'income' ? 'Nuova entrata' : 'Nuova spesa', edit: kind === 'income' ? 'Modifica entrata' : 'Modifica spesa', confirm: 'Conferma spesa' }[mode]
   const s = openSheet(`<form data-kind="${kind}">
-    ${head(title, mode !== 'confirm' ? pick('name="kind" aria-label="Tipo"', `<option value="expense" ${kind === 'expense' ? 'selected' : ''}>Spesa</option><option value="income" ${kind === 'income' ? 'selected' : ''}>Entrata</option>`, '', 'sm') : '')}
-    <div class="f f-row"><div class="grow"><label for="amount">Importo</label>
-      <input id="amount" name="amount" class="big" inputmode="decimal" autocomplete="off" required placeholder="0,00" value="${esc(amountInput(t?.orig_amount ?? t?.amount))}" ${mode === 'new' ? 'autofocus' : ''}></div>
-      <div class="pick code"><span>${esc(t?.orig_currency || state.currency)}</span><select name="currency" aria-label="Valuta">${curOptions(t?.orig_currency || state.currency)}</select>${ico('chevron-down', 's')}</div>
-    </div>
+    ${head(title, mode !== 'confirm' ? pick('name="kind" aria-label="Tipo"', `<option value="expense" ${kind === 'expense' ? 'selected' : ''}>Spesa</option><option value="income" ${kind === 'income' ? 'selected' : ''}>Entrata</option>`, '', 'kind') : '')}
+    ${state.methods.length ? methodField(t ? methodOf(t)?.id : lastMethod()) : ''}
+    ${amountField(t?.orig_amount ?? t?.amount, `<div class="pick code"><span>${esc(curLabel(t?.orig_currency || state.currency))}</span><select name="currency" aria-label="Valuta">${curOptions(t?.orig_currency || state.currency)}</select>${ico('chevron-down', 's')}</div>`, mode === 'new')}
     <div id="conv" ${t?.orig_currency ? '' : 'hidden'}>
       <div class="f"><label for="converted">Valore in ${esc(state.currency)}</label>
-      <input id="converted" name="converted" inputmode="decimal" autocomplete="off" value="${esc(t?.orig_currency ? amountInput(t.amount) : '')}"></div>
+      <input id="converted" name="converted" inputmode="none" data-keypad autocomplete="off" value="${esc(t?.orig_currency ? amountInput(t.amount) : '')}"></div>
       <p class="muted hint after" id="rate-info">È la cifra che conta nei totali. Se la banca ha addebitato un altro importo, scrivilo qui.</p>
     </div>
-    <div class="f"><label for="merchant">Descrizione</label>
-    <input id="merchant" name="merchant" maxlength="120" autocomplete="off" value="${esc(t?.merchant)}" placeholder="${kind === 'income' ? 'Stipendio, rimborso…' : 'Esercente o descrizione'}"></div>
+    <div class="f"><label for="merchant">${merchantLabel(kind)}</label>
+    <input id="merchant" name="merchant" maxlength="120" autocomplete="off" value="${esc(t?.merchant)}" placeholder="${merchantHint(kind)}"></div>
+    ${dateField('Data', t?.occurred_on || todayIso())}
     ${catField(t?.category_id)}
-    ${state.methods.length ? methodField(t?.method_id) : ''}
-    <div class="f"><label for="date">Data</label>
-    <div class="date-wrap"><input id="date" name="date" type="date" required value="${esc(t?.occurred_on || todayIso())}">${ico('calendar-days')}</div></div>
-    <div class="f"><label for="note">Nota</label>
-    <textarea id="note" name="note" maxlength="500" placeholder="Facoltativa">${esc(t?.note)}</textarea></div>
+    ${noteField(t?.note)}
     ${state.vault === 'ok' ? '<p class="muted hint after">Modalità riservata: evita nomi e altri dati che ti identificano.</p>' : ''}
-    ${mode === 'edit' && t.merchant ? '<div class="group only-expense gap-top">' : ''}
-    ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input class="sw" type="checkbox" name="remember" ${t.needs_review ? 'checked' : ''}><span>Se cambi categoria, usala sempre per “${esc(payee(t))}”</span></label>` : ''}
-    ${mode === 'edit' && t.merchant ? `<label class="check only-expense"><input class="sw" type="checkbox" name="watch" ${watched ? 'checked' : ''}><span>Controlla sempre le spese di “${esc(watched ? watched.map(w => w.label).join(', ') : t.merchant)}”</span></label>` : ''}
-    ${mode === 'edit' && t.to_verify ? '<label class="check only-expense"><input class="sw" type="checkbox" name="verified" checked><span>Segna come verificata</span></label>' : ''}
-    ${mode === 'edit' && kind === 'expense' && normMerchant(t.merchant) ? `<button type="button" class="row-btn" data-merchant><span class="grow">Tutte le spese da ${esc(payee(t))}</span>${ico('chevron-right', 's')}</button>` : ''}
-    ${mode === 'edit' && t.merchant ? '</div>' : ''}
+    ${mode === 'edit' && kind === 'expense' && (t.needs_review && t.merchant || t.to_verify) ? `<div class="group only-expense gap-top">
+      ${t.needs_review && t.merchant ? `<label class="check"><input class="sw" type="checkbox" name="remember" checked><span>Usa sempre questa categoria per “${esc(payee(t))}”</span></label>` : ''}
+      ${t.to_verify ? '<label class="check"><input class="sw" type="checkbox" name="verified" checked><span>Segna come verificata</span></label>' : ''}
+    </div>` : ''}
     <div class="err" hidden></div>
     <div class="sheet-foot">
       ${mode === 'edit' ? '<button type="button" class="danger" data-del>Elimina</button>' : ''}
-      <button class="primary" type="submit">${mode === 'confirm' ? 'Conferma' : 'Salva'}</button>
+      <button class="primary" type="submit">${mode === 'confirm' ? 'Conferma' : mode === 'edit' ? 'Salva' : kind === 'income' ? 'Salva entrata' : 'Salva spesa'}</button>
     </div>
   </form>`, async (fd) => {
     const k = fd.get('kind') || kind
@@ -1224,17 +1358,14 @@ function openTx (t, mode, newKind = 'expense') {
         await api.setCategory(t.id, row.category_id, fd.get('remember') === 'on')
       }
       if (t.to_verify && (!isExp || fd.get('verified') === 'on')) await api.verifyTx(t.id)
-      if (isExp && t.merchant) {
-        const want = fd.get('watch') === 'on'
-        if (want && !watched) await api.addWatch(t.merchant)
-        if (!want && watched) for (const w of watched) await api.removeWatch(w.id)
-      }
     }
     s.close()
     toast(mode === 'new' ? (isExp ? 'Spesa aggiunta' : 'Entrata aggiunta') : 'Salvato')
-    refresh()
+    await refresh()
+    if (back) await back()
   })
-  s.querySelector('[data-merchant]')?.addEventListener('click', () => { s.close(); showMerchant(merchantKey(t.merchant)) })
+  if (back) s.querySelector('.top [data-close]').addEventListener('click', () => back())
+  growNote(s)
   const form = s.querySelector('form')
   const title$ = s.querySelector('.top h1')
   // conversione automatica; una cifra scritta a mano resta finché non cambi importo o valuta
@@ -1269,10 +1400,12 @@ function openTx (t, mode, newKind = 'expense') {
     form.dataset.kind = e.target.value
     const inc = e.target.value === 'income'
     title$.textContent = mode === 'edit' ? (inc ? 'Modifica entrata' : 'Modifica spesa') : (inc ? 'Nuova entrata' : 'Nuova spesa')
-    form.querySelector('#merchant').placeholder = e.target.value === 'income' ? 'Stipendio, rimborso…' : 'Esercente o descrizione'
+    form.querySelector('#merchant').placeholder = merchantHint(e.target.value)
+    form.querySelector('[for="merchant"]').textContent = merchantLabel(e.target.value)
+    if (mode === 'new') form.querySelector('[type="submit"]').textContent = inc ? 'Salva entrata' : 'Salva spesa'
   })
   s.querySelector('[data-del]')?.addEventListener('click', () => guard(async () => {
-    if (!confirm(kind === 'income' ? 'Eliminare questa entrata?' : 'Eliminare questa spesa?')) return
+    if (!await ask(kind === 'income' ? 'Eliminare questa entrata?' : 'Eliminare questa spesa?', 'Elimina')) return
     await api.deleteTx(t.id)
     s.close()
     toast('Eliminato')
@@ -1280,17 +1413,114 @@ function openTx (t, mode, newKind = 'expense') {
   }))
 }
 
-const METHOD_TYPES = { card: 'Carta', cash: 'Contanti', account: 'Conto (bonifici e addebiti)', other: 'Altro' }
+// la nota cresce con il testo
+function growNote (s) {
+  const n = s.querySelector('.note textarea')
+  if (!n) return
+  const fit = () => { n.style.height = 'auto'; n.style.height = n.scrollHeight + 'px' }
+  n.addEventListener('input', fit); fit()
+}
+
+// ---- dettaglio di una spesa o di un'entrata: categoria, metodo e data si cambiano toccando la riga
+async function openDetail (id) {
+  const t = await api.getTx(id)
+  if (!t) return toast('Questa spesa non c’è più', 'circle-alert')
+  state.tx.set(id, t)
+  const inc = t.kind === 'income'
+  const m = inc ? null : merchantOf(t.merchant)
+  const c = catOf(t.category_id)
+  const pay = methodOf(t)
+  const name = payee(t) || (inc ? 'Entrata' : catName(t.category_id))
+  const norm = normMerchant(t.merchant)
+  const watched = norm ? watchesFor(t.merchant) : []
+  const option = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`
+  const flag = inc ? '' : t.needs_review ? ['Controlla la categoria', 'L’ha scelta Quid: se è giusta conferma, altrimenti cambiala qui sotto.', 'Conferma'] : t.to_verify ? ['Da verificare', 'È un esercente che vuoi controllare sempre.', 'È corretta'] : ''
+  const s = openSheet(`<div class="page">
+    ${head(inc ? 'Entrata' : 'Spesa', '<button type="button" class="outline" data-edit>Modifica</button>')}
+    <div class="detail">${inc ? `<span class="disc in lg">${ico('banknote-arrow-up')}</span>` : icon(m, 'lg', catIcon(c))}
+      <h2>${esc(name)}</h2><strong class="${inc ? 'plus' : ''}">${inc ? '+' : '−'}${money(t.amount)}</strong>
+      <p>${esc([{ applepay: 'Aggiunta da Apple Pay', recurring: 'Spesa ricorrente' }[t.source] || 'Aggiunta a mano', foreign(t)].filter(Boolean).join(' · '))}</p></div>
+    ${flag ? `<div class="flag">${ico('circle-alert')}<span class="grow">${flag[0]}<small>${flag[1]}</small></span><button type="button" class="primary mini" data-ok>${flag[2]}</button></div>` : ''}
+    <div class="group">
+      ${inc ? '' : `<label class="line pick-row"><span class="grow">Categoria</span>${catTag(c)}${chev()}<select data-set="category" aria-label="Categoria">${option('', 'Da categorizzare', !c)}${state.cats.filter(x => !x.archived || x === c).map(x => option(x.id, x.name, x === c)).join('')}</select></label>
+      <label class="line pick-row"><span class="grow">Pagato con</span>${pay ? payTag(t) : `<span class="v off">${esc(t.card || 'Non indicato')}</span>`}${chev()}<select data-set="method" aria-label="Pagato con">${option('', 'Non indicato', !pay)}${state.methods.filter(x => !x.archived || x === pay).map(x => option(x.id, x.name, x === pay)).join('')}</select></label>`}
+      <label class="line pick-row"><span class="grow">Data</span><span class="v">${esc(niceDate(t.occurred_on))}</span>${chev()}<input type="date" data-set="date" required value="${esc(t.occurred_on)}" aria-label="Data"></label>
+      <button type="button" class="row-btn" data-edit="note"><span class="grow l">Nota</span><span class="v ${t.note ? '' : 'go'}">${esc(t.note || 'Aggiungi una nota')}</span>${t.note ? chev() : ico('plus', 's')}</button>
+    </div>
+    ${!inc && norm ? `<h3>Ogni volta da ${esc(name)}</h3>
+    <div class="group">
+      <label class="check"><input class="sw" type="checkbox" data-sw="always" disabled><span>Usa sempre ${c ? `“${esc(c.name)}”` : 'questa categoria'}<small>Anche per i prossimi pagamenti</small></span></label>
+      <label class="check"><input class="sw" type="checkbox" data-sw="watch" ${watched.length ? 'checked' : ''}><span>Controlla sempre<small>Ogni spesa aspetta la tua verifica</small></span></label>
+      <button type="button" class="row-btn" data-all><span class="grow">Vedi tutte le spese<small>…</small></span>${chev()}</button>
+    </div>` : ''}
+    <div class="stack last"><button type="button" class="danger" data-del>${inc ? 'Elimina entrata' : 'Elimina spesa'}</button></div></div>`)
+  const again = async (msg) => { const y = s.scrollTop; await refresh(); await openDetail(id); s.scrollTop = y; toast(msg) }
+  const on = (sel, fn) => s.querySelectorAll(sel).forEach(x => x.addEventListener(x.matches('input, select') ? 'change' : 'click', () => guard(() => fn(x))))
+  on('[data-edit]', (x) => { openTx(t, 'edit', 'expense', () => openDetail(id)); if (x.dataset.edit === 'note') s.querySelector('#note').focus() })
+  on('[data-ok]', async () => {
+    if (t.needs_review) await api.setCategory(id, t.category_id, false)
+    if (t.to_verify) await api.verifyTx(id)
+    await again(t.needs_review ? 'Confermata' : 'Verificata')
+  })
+  on('[data-set]', async (x) => {
+    if (x.dataset.set === 'category') await api.setCategory(id, x.value || null, false)
+    else if (x.dataset.set === 'method') await api.saveTx({ id, method_id: x.value || null })
+    else { if (!x.value) return; await api.saveTx({ id, occurred_on: x.value }) }
+    await again('Salvato')
+  })
+  on('[data-all]', () => { s.close(); showMerchant(merchantKey(t.merchant)) })
+  on('[data-del]', async () => {
+    if (!await ask(`${inc ? 'Eliminare questa entrata?' : 'Eliminare questa spesa?'} ${name}, ${money(t.amount)}. Non si può annullare.`, 'Elimina')) return
+    await api.deleteTx(id)
+    s.close()
+    toast(inc ? 'Entrata eliminata' : 'Spesa eliminata')
+    refresh()
+  })
+  on('[data-sw="watch"]', async (x) => {
+    if (x.checked) await api.addWatch(m?.name && watchHits(m.name, norm) ? m.name : t.merchant)
+    else for (const w of watched) await api.removeWatch(w.id)
+    await again(x.checked ? 'La controllerai sempre' : 'Non la controlli più')
+  })
+  on('[data-sw="always"]', async (x) => {
+    if (x.checked) await api.setCategory(id, t.category_id, true)
+    else await api.forgetCategory(m?.id, norm)
+    await again(x.checked ? 'Categoria ricordata' : 'Categoria non più ricordata')
+  })
+  if (inc || !norm) return
+  await guard(async () => {
+    const [all, rules] = await Promise.all([loadAll(), m ? [] : api.rules()])
+    const box = s.querySelector('[data-all] small')
+    const sw = s.querySelector('[data-sw="always"]')
+    if (!box?.isConnected || !sw) return
+    const same = all.filter(x => x.kind !== 'income' && x.merchant && merchantKey(x.merchant) === merchantKey(t.merchant))
+    box.textContent = `${count(same.length, 'spesa', 'spese')}, ${money(same.reduce((n, x) => n + Number(x.amount), 0))} in totale`
+    const known = m ? ownCat(m) || commonCat(m)?.id : rules.find(x => x.pattern === norm)?.category_id
+    sw.checked = !!c && known === c.id
+    // se la categoria viene dalla scheda dell'esercente non c'è una scelta tua da togliere
+    const fromCard = sw.checked && m && !ownCat(m)
+    sw.disabled = !c || !!fromCard
+    if (fromCard) sw.nextElementSibling.querySelector('small').textContent = 'È già la categoria di questo esercente'
+  })
+}
+const watchHits = (label, norm) => hasWords(norm, normMerchant(label))
+
+const METHOD_TYPES = { card: 'Carta', cash: 'Contanti', account: 'Conto bancario', other: 'Altro' }
+
+// la colonna del colore arriva con la migrazione 011: finché non c'è, la scelta non si mostra
+const hasColors = () => state.methods.some(m => 'color' in m)
 
 function openMethod (m) {
   const s = openSheet(`<form>
     ${head(m ? 'Metodo di pagamento' : 'Nuovo metodo di pagamento')}
     <p class="muted">Solo un nome per riconoscerlo: niente numeri di carta, IBAN o altri dati della banca.</p>
     <div class="f"><label for="name">Nome</label><input id="name" name="name" maxlength="40" required value="${esc(m?.name)}" placeholder="Revolut, Conto casa, Contanti…"></div>
-    <div class="f cover f-row"><div class="grow"><label for="type">Tipo</label><select id="type" name="type">
-      ${Object.entries(METHOD_TYPES).map(([k, l]) => `<option value="${k}" ${(m?.type || 'card') === k ? 'selected' : ''}>${l}</option>`).join('')}
-    </select></div>${ico("chevron-down", "s")}</div>
-    <p class="muted">Per le carte Apple Pay: se il nome compare nel nome della carta nel Wallet (es. "Revolut" in "Revolut Visa"), i pagamenti vengono collegati da soli.</p>
+    <p class="hint muted">Se il nome compare anche nella carta del Wallet (es. “Revolut” in “Revolut Visa”), Quid collega da solo i pagamenti Apple Pay.</p>
+    <p class="sub">Tipo</p>
+    <div class="group">${Object.entries(METHOD_TYPES).map(([k, l]) => `<label class="check"><input class="end" type="radio" name="type" value="${k}" ${(m?.type || 'card') === k ? 'checked' : ''}><span class="disc">${ico(methodIcon({ type: k }))}</span><span>${l}</span></label>`).join('')}</div>
+    ${hasColors() ? `<p class="sub">Colore</p>
+    <div class="swatches">${Object.entries(METHOD_COLORS).map(([k, l]) => `<label class="m-${k}"><input type="radio" name="color" value="${k}" aria-label="${l}" ${methodColor(m) === k ? 'checked' : ''}><span></span></label>`).join('')}</div>
+    <p class="how-looks">${ico('corner-down-right', 's')}<span class="pay m-${methodColor(m)}">${ico(methodIcon(m), 's')}<span>${esc(m?.name || 'Nome')}</span></span></p>
+    <p class="hint muted">Così lo riconosci subito nelle spese.</p>` : ''}
     ${m ? `<div class="group gap-top"><label class="check"><input class="sw" type="checkbox" name="archived" ${m.archived ? 'checked' : ''}><span>Archiviato (non compare più nelle scelte)</span></label></div>` : ''}
     <div class="err" hidden></div>
     <div class="sheet-foot">
@@ -1299,35 +1529,27 @@ function openMethod (m) {
     </div>
   </form>`, async (fd) => {
     const row = { name: fd.get('name').trim(), type: fd.get('type') }
+    if (fd.get('color')) row.color = fd.get('color')
     if (m) row.archived = fd.get('archived') === 'on'
     else row.position = state.methods.length + 1
     await api.saveMethod(m ? { id: m.id, ...row } : row)
     s.close()
     refresh()
   })
+  const f = s.querySelector('form')
+  f.addEventListener('input', () => {
+    const show = f.querySelector('.how-looks .pay')
+    if (!show) return
+    show.className = 'pay m-' + f.color.value
+    show.querySelector('span').textContent = f.elements.name.value.trim() || 'Nome'
+    show.querySelector('use').setAttribute('href', '#i-' + methodIcon({ type: f.type.value }))
+  })
   s.querySelector('[data-del]')?.addEventListener('click', () => guard(async () => {
-    if (!confirm(`Eliminare “${m.name}”? Le spese restano, ma senza metodo di pagamento.`)) return
+    if (!await ask(`Eliminare “${m.name}”? Le spese restano, ma senza metodo di pagamento.`, 'Elimina')) return
     await api.deleteMethod(m.id)
     s.close()
     refresh()
   }))
-}
-
-function openWatch () {
-  const s = openSheet(`<form>
-    ${head('Esercente da verificare')}
-    <p class="muted">I prossimi pagamenti Apple Pay e le ricorrenti automatiche che contengono questo nome finiranno in Conferme → Da verificare.</p>
-    <div class="f"><label for="label">Nome dell’esercente</label><input id="label" name="label" maxlength="60" required autocomplete="off" placeholder="Amazon, Enel, Trenitalia…"></div>
-    <div class="err" hidden></div>
-    <div class="sheet-foot"><button class="primary" type="submit">Aggiungi</button></div>
-  </form>`, async (fd) => {
-    const label = fd.get('label').trim()
-    if (!normMerchant(label)) throw new Error('Scrivi il nome di un esercente')
-    await api.addWatch(label)
-    s.close()
-    toast('Aggiunto')
-    refresh()
-  })
 }
 
 function openRec (r) {
@@ -1335,19 +1557,16 @@ function openRec (r) {
   const s = openSheet(`<form>
     ${head(r ? 'Spesa ricorrente' : 'Nuova spesa ricorrente')}
     <div class="f"><label for="name">Nome</label><input id="name" name="name" maxlength="80" required value="${esc(r?.name)}" placeholder="Affitto, Netflix, palestra…"></div>
-    <div class="f"><label for="amount">Importo previsto (${esc(state.currency)})</label><input id="amount" name="amount" inputmode="decimal" autocomplete="off" required value="${esc(amountInput(r?.amount))}"></div>
+    ${amountField(r?.amount, `<span class="val">${esc(curLabel(state.currency))}</span>`)}
     ${catField(r?.category_id)}
-    <div class="f cover f-row"><div class="grow"><label for="frequency">Frequenza</label><select id="frequency" name="frequency">
+    <div class="two"><div class="f cover f-row"><div class="grow"><label for="frequency">Si ripete</label><select id="frequency" name="frequency">
       ${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${(r?.frequency || 'monthly') === k ? 'selected' : ''}>${l}</option>`).join('')}
-    </select></div>${ico("chevron-down", "s")}</div>
-    <div class="f"><label for="date">Data del pagamento</label>
-    <div class="date-wrap"><input id="date" name="date" type="date" required value="${esc(next)}">${ico('calendar-days')}</div></div>
-    <p class="muted hint" id="date-hint">Il giorno in cui paghi (la prossima volta). Da qui si ripete con la frequenza scelta: per esempio il 5 → il 5 di ogni mese. Quel giorno la spesa compare in Conferme e ti arriva la notifica, all'ora dell'automazione giornaliera.</p>
-    <p class="sub">Il giorno del pagamento</p>
-    <div class="group">
-    <label class="check"><input type="radio" name="mode" value="confirm" ${r?.mode !== 'auto' ? 'checked' : ''}><span>Chiedimi di confermare</span></label>
-    <label class="check"><input type="radio" name="mode" value="auto" ${r?.mode === 'auto' ? 'checked' : ''}><span>Registrala da sola</span></label></div>
-    ${r ? `<div class="group"><label class="check"><input class="sw" type="checkbox" name="active" ${r.active ? 'checked' : ''}><span>Attiva</span></label></div>` : ''}
+    </select></div>${ico('chevron-down', 's')}</div>
+    ${dateField('Prossimo pagamento', next)}</div>
+    <p class="sub">Quel giorno</p>
+    <label class="option"><input type="radio" name="mode" value="confirm" ${r?.mode !== 'auto' ? 'checked' : ''}><span><strong>Chiedimi prima</strong><small>Ti arriva la notifica e confermi da Conferme</small></span></label>
+    <label class="option"><input type="radio" name="mode" value="auto" ${r?.mode === 'auto' ? 'checked' : ''}><span><strong>Aggiungila da sola</strong><small>Non devi fare niente</small></span></label>
+    ${r ? `<div class="group gap-top"><label class="check"><input class="sw" type="checkbox" name="active" ${r.active ? 'checked' : ''}><span>Attiva</span></label></div>` : ''}
     <div class="err" hidden></div>
     <div class="sheet-foot">
       ${r ? '<button type="button" class="danger" data-del>Elimina</button>' : ''}
@@ -1371,7 +1590,7 @@ function openRec (r) {
     refresh()
   })
   s.querySelector('[data-del]')?.addEventListener('click', () => guard(async () => {
-    if (!confirm(`Eliminare la ricorrenza “${r.name}”? Le spese già confermate restano.`)) return
+    if (!await ask(`Eliminare la ricorrenza “${r.name}”? Le spese già confermate restano.`, 'Elimina')) return
     await api.deleteRecurring(r.id)
     s.close()
     toast('Ricorrenza eliminata')
@@ -1381,10 +1600,11 @@ function openRec (r) {
 
 function openCat (c) {
   const s = openSheet(`<form>
-    ${head(c ? 'Categoria' : 'Nuova categoria')}
+    ${head(c ? 'Modifica categoria' : 'Nuova categoria')}
+    ${c ? `<div class="detail"><span class="disc lg">${ico(catIcon(c))}</span></div>` : ''}
     <div class="f"><label for="name">Nome</label><input id="name" name="name" maxlength="40" required value="${esc(c?.name)}"></div>
-    <div class="f"><label for="budget">Budget mensile (${esc(state.currency)}, vuoto = nessuno)</label><input id="budget" name="budget" inputmode="decimal" autocomplete="off" value="${esc(amountInput(c?.budget))}"></div>
-    ${c ? `<div class="group gap-top"><label class="check"><input class="sw" type="checkbox" name="archived" ${c.archived ? 'checked' : ''}><span>Archiviata (non compare più nelle scelte)</span></label></div>` : ''}
+    <div class="f"><label for="budget">Budget al mese in ${esc(state.currency)} (facoltativo)</label><input id="budget" name="budget" inputmode="none" data-keypad autocomplete="off" placeholder="Nessun budget" value="${esc(amountInput(c?.budget))}"></div>
+    ${c ? `<div class="group gap-top"><label class="check"><input class="sw" type="checkbox" name="archived" ${c.archived ? 'checked' : ''}><span>Archiviata<small>Le spese passate la tengono, ma non compare più nelle scelte</small></span></label></div>` : ''}
     <div class="err" hidden></div>
     <div class="sheet-foot"><button class="primary" type="submit">Salva</button></div>
   </form>`, async (fd) => {
@@ -1410,15 +1630,15 @@ function goMonth (d) {
 function openMonths () {
   let y = state.month.getFullYear()
   const now = new Date()
-  const s = openSheet(`<div class="page">${head('Scegli il mese')}
+  const s = openSheet(`<div class="page"><h1 class="vh">Scegli il mese</h1>
     <div class="year-nav"><button type="button" class="round" data-y="-1" aria-label="Anno prima">${ico('chevron-left')}</button><span></span><button type="button" class="round" data-y="1" aria-label="Anno dopo">${ico('chevron-right')}</button></div>
     <div class="months"></div>
-    <div class="stack"><button type="button" data-m="${now.getMonth()}" data-now>Torna a questo mese</button></div></div>`)
+    <div class="stack"><button type="button" data-m="${now.getMonth()}" data-now>Vai a questo mese</button></div></div>`, null, 'low')
   const draw = () => {
     s.querySelector('.year-nav span').textContent = y
     s.querySelector('.months').innerHTML = Array.from({ length: 12 }, (_, m) => {
       const on = y === state.month.getFullYear() && m === state.month.getMonth()
-      return `<button type="button" data-m="${m}" class="${on ? 'primary' : ''}" ${on ? 'aria-current="true"' : ''}>${esc(monthName(new Date(y, m, 1)))}</button>`
+      return `<button type="button" data-m="${m}" class="${on ? 'primary' : ''}" ${on ? 'aria-current="true"' : ''}><span class="cap">${esc(monthName(new Date(y, m, 1), { month: 'short' }))}</span></button>`
     }).join('')
   }
   s.querySelector('.page').addEventListener('click', (e) => {
@@ -1563,7 +1783,7 @@ async function openMerchant (m, seed = '') {
   $('#logo-file').addEventListener('change', (e) => guard(async () => { if (e.target.files[0]) { logo = await readLogo(e.target.files[0]); drawLogo() } }))
   $('#logo-del').addEventListener('click', () => { logo = null; $('#logo-file').value = ''; drawLogo() })
   $('[data-del]')?.addEventListener('click', () => guard(async () => {
-    if (!confirm(`Eliminare la scheda “${m.name}” per tutti gli utenti? Le spese restano, con i nomi originali della carta.`)) return
+    if (!await ask(`Eliminare la scheda “${m.name}” per tutti gli utenti? Le spese restano, con i nomi originali della carta.`, 'Elimina')) return
     await api.deleteMerchant(m.id)
     s.close()
     toast('Scheda eliminata')
@@ -1663,7 +1883,7 @@ async function openTarget () {
       const t = await api.getTx(id)
       if (!t) return toast('Questa spesa non c’è più')
       state.tx.set(id, t)
-      return openTx(t, 'edit')
+      return openDetail(id)
     }
     if (!id && open !== 'inbox') return
     state.view = 'inbox'
@@ -1843,6 +2063,10 @@ const ACTIONS = {
   add: () => toggleAdd(),
   'add-close': () => toggleAdd(false),
   'new-tx': (kind) => { toggleAdd(false); openTx(null, 'new', kind) },
+  tx: (id) => openDetail(id),
+  why: (k) => ask(WHY[k]),
+  cat: (id) => { state.catId = id; state.catAll = false; state.view = 'categoria'; render(); window.scrollTo(0, 0) },
+  'cat-all': () => { state.catAll = true; render() },
   edit: (id) => openTx(state.tx.get(id), 'edit'),
   'edit-pending': (id) => openTx(state.tx.get(id), 'confirm'),
   'go-month': (id) => goMonth(parseDate(id)),
@@ -1859,7 +2083,7 @@ const ACTIONS = {
     const ids = [...state.selected]
     if (!ids.length) return
     const tot = ids.reduce((s, id) => s + Number(state.tx.get(id)?.amount || 0), 0)
-    if (!confirm(`Eliminare ${ids.length} ${ids.length === 1 ? 'spesa' : 'spese'} per ${money(tot)}? Non si può annullare.`)) return
+    if (!await ask(`Eliminare ${ids.length} ${ids.length === 1 ? 'spesa' : 'spese'} per ${money(tot)}? Non si può annullare.`, 'Elimina')) return
     await deleteIds(ids)
     toast(`${ids.length} ${ids.length === 1 ? 'spesa eliminata' : 'spese eliminate'}`)
     refresh()
@@ -1868,19 +2092,19 @@ const ACTIONS = {
     const ids = [...state.monthIds]
     if (!ids.length) return
     const label = state.month.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
-    if (!confirm(`Svuotare ${label}? Verranno eliminati tutti i ${ids.length} movimenti confermati del mese (spese ed entrate).`)) return
-    if (!confirm(`Ultima conferma: eliminare definitivamente i ${ids.length} movimenti di ${label}? Non si può annullare. Le ricorrenti in attesa di conferma restano.`)) return
+    if (!await ask(`Svuotare ${label}? Verranno eliminati tutti i ${ids.length} movimenti confermati del mese (spese ed entrate).`, 'Continua')) return
+    if (!await ask(`Elimino per sempre i ${ids.length} movimenti di ${label}? Non si può annullare. Le ricorrenti in attesa di conferma restano.`, 'Elimina')) return
     await deleteIds(ids)
     toast(`${label}: ${ids.length} movimenti eliminati`)
     refresh()
   },
   confirm: async (id) => { await api.confirmTx(id); toast('Confermata'); refresh() },
   skip: async (id) => {
-    if (!confirm('Saltare questa scadenza? La ricorrenza continua dalla prossima.')) return
+    if (!await ask('Saltare questa scadenza? La ricorrenza continua dalla prossima.', 'Salta', false)) return
     await api.deleteTx(id); toast('Scadenza saltata'); refresh()
   },
   'stop-rec': async (id) => {
-    if (!confirm('Eliminare la ricorrenza? Non arriveranno più richieste.')) return
+    if (!await ask('Eliminare la ricorrenza? Non arriveranno più richieste.', 'Elimina')) return
     await api.deleteRecurring(id); toast('Ricorrenza eliminata'); refresh()
   },
   'confirm-review': async (id, btn) => {
@@ -1902,10 +2126,9 @@ const ACTIONS = {
   'push-off': () => disablePush(),
   'push-test': async () => { await api.testPush(); toast('Inviata: arriva tra qualche secondo') },
   verify: async (id) => { await api.verifyTx(id); toast('Verificata'); refresh() },
-  'new-watch': () => openWatch(),
   unwatch: async (id) => {
     const w = state.watch.find(x => x.id === id)
-    if (!confirm(`Smettere di controllare sempre “${w?.label}”? Le spese già in “Da verificare” restano lì.`)) return
+    if (!await ask(`Smettere di controllare sempre “${w?.label}”? Le spese già in “Da verificare” restano lì.`, 'Rimuovi')) return
     await api.removeWatch(id); toast('Rimosso'); refresh()
   },
   'edit-rec': (id) => openRec(state.rec.find(r => r.id === id)),
@@ -1917,7 +2140,7 @@ const ACTIONS = {
   'new-token': () => openNewToken(),
   guide: () => openGuide(),
   revoke: async (id) => {
-    if (!confirm('Revocare questo token? Il Comando Rapido di quel dispositivo smetterà di funzionare.')) return
+    if (!await ask('Revocare questo token? Il Comando Rapido di quel dispositivo smetterà di funzionare.', 'Revoca')) return
     await api.revokeToken(id); toast('Token revocato'); render()
   },
   export: () => exportCsv(),
@@ -1925,16 +2148,16 @@ const ACTIONS = {
   'vault-on': () => openVault(),
   'vault-code': () => showVaultCode(),
   'vault-off': async () => {
-    if (!confirm('Disattivare la modalità riservata? Le spese tornano collegate al tuo account e il codice di recupero non servirà più.')) return
+    if (!await ask('Disattivare la modalità riservata? Le spese tornano collegate al tuo account e il codice di recupero non servirà più.', 'Disattiva')) return
     await api.vaultDisable()
     setKey('')
     toast('Modalità riservata disattivata')
     await refresh()
   },
-  leave: () => { if (confirm('Vuoi uscire? Per rientrare ti serviranno di nuovo email e codice.')) return ACTIONS.logout() },
+  leave: async () => { if (await ask('Vuoi uscire? Per rientrare ti serviranno di nuovo email e codice.', 'Esci')) return ACTIONS.logout() },
   logout: async () => {
     const vault = state.vault === 'ok'
-    if (vault && !confirm('Per rientrare ti servirà il codice di recupero. Se non l’hai salvato, tocca Annulla e copialo da Opzioni → Profilo → Modalità riservata. Uscire adesso?')) return
+    if (vault && !await ask('Uscire adesso? Per rientrare ti servirà il codice di recupero. Se non l’hai salvato, tocca Annulla e copialo da Opzioni → Profilo → Codice di recupero.', 'Esci')) return
     await disablePush(true)
     await sb?.auth.signOut()
     if (vault) setKey('')
@@ -1942,6 +2165,7 @@ const ACTIONS = {
   }
 }
 
+$sheet.addEventListener('click', (e) => { if (e.target === $sheet && $sheet.className === 'low') $sheet.close() })
 $sheet.addEventListener('click', (e) => { if (e.target.closest('[data-act="guide"]')) openGuide() })
 
 $app.addEventListener('click', (e) => {
@@ -1964,10 +2188,27 @@ $app.addEventListener('click', (e) => {
   guard(() => ACTIONS[btn.dataset.act](btn.dataset.id, btn))
 })
 
+$app.addEventListener('submit', (e) => {
+  if (e.target.id !== 'watch-form') return
+  e.preventDefault()
+  guard(async () => {
+    const label = e.target.label.value.trim()
+    if (!normMerchant(label)) throw new Error('Scrivi il nome di un esercente')
+    await api.addWatch(label)
+    toast('Aggiunto')
+    refresh()
+  })
+})
+
 $app.addEventListener('input', (e) => {
   if (e.target.id === 'mq') {
     const q = fold(e.target.value.trim())
-    document.querySelectorAll('.tx.merchant').forEach(b => { b.hidden = !fold(b.querySelector('.grow').firstChild.textContent).includes(q) })
+    document.querySelectorAll('.row-btn.merchant').forEach(b => { b.hidden = !fold(b.querySelector('.grow').firstChild.textContent).includes(q) })
+    return
+  }
+  if (e.target.id === 'cq') {
+    const q = fold(e.target.value.trim())
+    document.querySelectorAll('.cur').forEach(x => { x.hidden = !fold(x.textContent).includes(q) })
     return
   }
   if (e.target.id !== 'q') return
@@ -1976,16 +2217,15 @@ $app.addEventListener('input', (e) => {
   searchTimer = setTimeout(() => guard(runSearch), 200)
 })
 
-async function changeCurrency (select) {
-  const from = state.currency; const to = select.value
-  select.disabled = true
+async function changeCurrency (to) {
+  const from = state.currency
   try {
     const rate = await getRate(from, to)
-    if (!confirm(`Passare da ${from} a ${to}? Movimenti, budget e ricorrenti vengono convertiti con il cambio di oggi: 1 ${from} = ${fmtRate(rate)} ${to}. La cifra originale di ogni movimento resta salvata.`)) return
+    if (!await ask(`Passare da ${from} a ${to}? Movimenti, budget e ricorrenti vengono convertiti con il cambio di oggi: 1 ${from} = ${fmtRate(rate)} ${to}. La cifra originale di ogni movimento resta salvata.`, 'Converti', false)) return
     await api.setCurrency(to, rate)
     toast(`Valuta predefinita: ${to}`)
     await refresh()
-  } finally { select.disabled = false; select.value = state.currency }
+  } finally { document.querySelectorAll('[name="base-currency"]').forEach(x => { x.checked = x.value === state.currency }) }
 }
 
 $app.addEventListener('change', (e) => {
@@ -2002,7 +2242,7 @@ $app.addEventListener('change', (e) => {
     guard(() => { choose(e.target.checked ? [...list, ch] : list.filter(k => k !== ch), isDemo); render() })
     return
   }
-  if (e.target.id === 'base-currency') { guard(() => changeCurrency(e.target)); return }
+  if (e.target.name === 'base-currency') { guard(() => changeCurrency(e.target.value)); return }
   const f = e.target.dataset?.mf
   if (f) { state.mf[f] = e.target.value; render(); return }
   const id = e.target.dataset?.sel

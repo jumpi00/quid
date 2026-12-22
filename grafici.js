@@ -1,11 +1,12 @@
 // Grafici della Home: scelta (salvata su questo dispositivo), schede da scorrere e disegno con Chart.js.
 // La ciambella resta quella disegnata in app.js; Chart.js si scarica solo se serve.
-const LIB = './vendor/chart.js?v=202612221113'
+const LIB = './vendor/chart.js?v=202612221127'
 const STORE = 'quid-grafici'
 
 const mini = (d) => `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
 export const CHARTS = {
   donut: { name: 'Ciambella', sub: 'Quanto pesa ogni categoria', icon: mini('<path d="M10 4.2A5.8 5.8 0 1 1 4.2 10" fill="none" stroke="currentColor" stroke-width="3.6"/><path d="M4.4 7.6A5.8 5.8 0 0 1 7.6 4.4" fill="none" stroke="currentColor" stroke-width="3.6"/>') },
+  treemap: { name: 'Treemap', sub: 'Riquadri grandi quanto la spesa', icon: mini('<path d="M3 4.2A1.2 1.2 0 0 1 4.2 3H9v14H4.2A1.2 1.2 0 0 1 3 15.8ZM11 3h4.8A1.2 1.2 0 0 1 17 4.2V10h-6ZM11 12h6v3.8a1.2 1.2 0 0 1-1.2 1.2H11Z" fill="currentColor"/>') },
   andamento: { name: 'Andamento del mese', sub: 'Spesa che si somma, con il mese prima', icon: mini('<path d="M2.5 15.5 7 10.5l3.5 2.5 7-8.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>') },
   giorni: { name: 'Giorno per giorno', sub: 'Quanto hai speso ogni giorno', icon: mini('<path d="M3.5 16v-5M7.8 16V5M12.2 16V9M16.5 16v-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>') },
   mesi: { name: 'Entrate e spese', sub: 'Gli ultimi 6 mesi a confronto', icon: mini('<path d="M3.5 16V5M7 16v-6M13 16V7M16.5 16v-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>') },
@@ -55,7 +56,48 @@ function build (kind, d, { month, money }) {
   const used = d.rows.filter(r => r.spent > 0)
   const top = used.slice(0, used.length === 6 ? 6 : 5).map(r => [r.name, r.spent])
   if (used.length > 6) top.push([`Altre ${used.length - 5}`, used.slice(5).reduce((s, r) => s + r.spent, 0)])
-  return { labels: top.map(x => x[0]), a: top.map(x => x[1]), names: [cur], value: money(d.total), empty: !top.length, text: top.map(x => `${x[0]}: ${money(x[1])}`).join('. ') }
+  return { other: used.length > 6, labels: top.map(x => x[0]), a: top.map(x => x[1]), names: [cur], value: money(d.total), empty: !top.length, text: top.map(x => `${x[0]}: ${money(x[1])}`).join('. ') }
+}
+
+// ---- treemap: colonne affiancate, ogni riquadro è grande quanto la spesa
+// divide la lista (già in ordine) in 1-3 colonne e tiene la divisione con i riquadri meno schiacciati
+function columns (a, W = 353, H = 160) {
+  const total = a.reduce((s, v) => s + v, 0)
+  let best = null
+  const score = (cols) => cols.reduce((sum, col) => {
+    const part = col.reduce((s, i) => s + a[i], 0); const w = Math.max(W * part / total, 1)
+    return sum + (w < 90 ? 3 : 0) + col.reduce((s, i) => { const h = H * a[i] / part; return s + Math.max(w / h, h / w) * a[i] / total + (h < 26 ? 1 : 0) }, 0)
+  }, 0)
+  const split = (from, cols) => {
+    if (from === a.length) { const s = score(cols); if (!best || s < best.s) best = { s, cols }; return }
+    if (cols.length === 3) return
+    for (let to = from + 1; to <= Math.min(a.length, from + 4); to++) split(to, [...cols, Array.from({ length: to - from }, (_, i) => from + i)])
+  }
+  split(0, [])
+  return best.cols
+}
+function treemap (x, { esc, money }) {
+  if (x.empty) return '<div class="tree none"><p>Ancora nessun dato da mostrare.</p></div>'
+  const whole = (v) => v < 0.5 ? '&lt;1 ' + esc(money(0).replace(/[\d.,\s]/g, '')) : esc(money(Math.round(v)).replace(/[.,]00(?!\d)/, ''))
+  return `<div class="tree">${columns(x.a).map(col => `<div data-grow="${col.reduce((s, i) => s + x.a[i], 0)}">${col.map(i => `<button type="button" class="t${x.other && i === x.a.length - 1 ? 6 : i + 1}" data-grow="${x.a[i]}" data-tile="${i}" aria-label="${esc(x.labels[i])}: ${esc(money(x.a[i]))}"><span>${esc(x.labels[i])}</span><strong>${whole(x.a[i])}</strong></button>`).join('')}</div>`).join('')}</div>`
+}
+let watcher = null
+function mountTree (box) {
+  watcher?.disconnect()
+  const tree = box.querySelector('.tree:not(.none)')
+  if (!tree) return
+  const { data, opt } = current
+  tree.querySelectorAll('[data-grow]').forEach(e => { e.style.flexGrow = e.dataset.grow })
+  const tiles = [...tree.querySelectorAll('button')]
+  // riquadro basso: nome e importo sulla stessa riga; importo lungo: carattere più piccolo
+  const fit = () => {
+    tiles.forEach(t => { t.classList.remove('tight'); t.classList.toggle('low', t.offsetHeight < 50) })
+    tiles.forEach(t => { const n = t.lastElementChild; t.classList.toggle('tight', n.scrollWidth > n.clientWidth) })
+  }
+  fit()
+  watcher = new ResizeObserver(fit)
+  watcher.observe(tree)
+  tree.addEventListener('click', (e) => { const i = e.target.closest('[data-tile]')?.dataset.tile; if (i) opt.toast(`${data.treemap.labels[i]}: ${opt.money(data.treemap.a[i])}`) })
 }
 
 let current = null
@@ -65,6 +107,7 @@ export function carousel (list, d, opt) {
   const slide = (k) => {
     if (k === 'donut') return `<div class="slide" data-chart="donut" role="group" aria-label="${CHARTS.donut.name}">${donut}</div>`
     const x = current.data[k] = build(k, d, opt)
+    if (k === 'treemap') return `<div class="slide" data-chart="treemap" role="group" aria-label="Treemap">${treemap(x, opt)}</div>`
     const legend = x.names.length > 1 ? `<span class="keys">${x.names.map((n, i) => `<span class="key k${i} ${k === 'andamento' ? 'ln' : ''}">${esc(n)}</span>`).join('')}</span>` : `<span class="keys">${esc(x.value)}</span>`
     return `<div class="slide" data-chart="${k}" role="group" aria-label="${CHARTS[k].name}">
       <div class="slide-top"><strong>${CHARTS[k].name}</strong>${legend}</div>
@@ -83,6 +126,7 @@ export async function mount (root) {
   if (!box) return
   const slides = [...box.children]; const dots = [...root.querySelectorAll('.dots button')]
   const mark = (i) => { at = slides[i]?.dataset.chart || ''; dots.forEach((b, k) => k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')) }
+  mountTree(box)
   const start = Math.max(0, slides.findIndex(s => s.dataset.chart === at))
   box.scrollLeft = start * box.clientWidth
   mark(start)

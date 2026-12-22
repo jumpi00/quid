@@ -34,7 +34,7 @@ export function createApi (sb, url) {
     methods: async () =>
       ok(await sb.from('payment_methods').select('*').order('position').order('name')),
     saveMethod: async (m) => {
-      const row = pick(m, ['name', 'type', 'position', 'archived'])
+      const row = pick(m, ['name', 'type', 'position', 'archived', 'color'])
       return m.id
         ? ok(await sb.from('payment_methods').update(row).eq('id', m.id))
         : ok(await sb.from('payment_methods').insert(row))
@@ -77,6 +77,11 @@ export function createApi (sb, url) {
 
     isAdmin: async () => ok(await sb.rpc('is_admin')) === true,
     // categoria scelta per sé per una scheda comune
+    // categorie ricordate per gli esercenti senza scheda, e come dimenticarne una
+    rules: async () => ok(await sb.from('rules').select('pattern,category_id')),
+    forgetCategory: async (merchantId, pattern) => merchantId
+      ? ok(await sb.from('merchant_prefs').delete().eq('merchant_id', merchantId))
+      : ok(await sb.from('rules').delete().eq('pattern', pattern)),
     merchantPrefs: async () => ok(await sb.from('merchant_prefs').select('merchant_id,category_id')),
     merchants: async () =>
       ok(await sb.from('merchants').select('*,merchant_aliases(label,pattern)').order('name'))

@@ -23,8 +23,8 @@ export function createDemoApi (getKey) {
   const merchantOf = (text) => merchants.flatMap(m => m.aliases.map(a => ({ m, p: a.pattern })))
     .filter(x => (' ' + norm(text) + ' ').includes(' ' + x.p + ' ')).sort((a, b) => b.p.length - a.p.length)[0]?.m
   const methods = [
-    { id: uid(), name: 'Contanti', type: 'cash', position: 1, archived: false },
-    { id: uid(), name: 'Revolut', type: 'card', position: 2, archived: false }
+    { id: uid(), name: 'Contanti', type: 'cash', position: 1, archived: false, color: 'arancio' },
+    { id: uid(), name: 'Revolut', type: 'card', position: 2, archived: false, color: null }
   ]
   const rec = [
     { id: uid(), name: 'Affitto', amount: 650, category_id: cat('Casa'), frequency: 'monthly', start_date: daysAgo(1), next_index: 1, mode: 'confirm', active: true },
@@ -112,6 +112,11 @@ export function createDemoApi (getKey) {
     verifyTx: async (id) => { tx.find(y => y.id === id).to_verify = false },
     // ?demo&utente = come la vede chi non è admin
     isAdmin: async () => !new URLSearchParams(location.search).has('utente'),
+    rules: async () => clone(rules),
+    forgetCategory: async (id, pattern) => {
+      if (id) prefs = prefs.filter(p => p.merchant_id !== id)
+      else rules.splice(0, rules.length, ...rules.filter(x => x.pattern !== pattern))
+    },
     merchantPrefs: async () => clone(prefs),
     merchants: async () => clone(merchants.sort((a, b) => a.name.localeCompare(b.name))),
     saveMerchant: async ({ applyPast, aliases, category_id: catId, ...m }) => {
@@ -147,7 +152,7 @@ export function createDemoApi (getKey) {
       if (remember && x.merchant) {
         const m = merchantOf(x.merchant)
         if (m) prefs = [...prefs.filter(p => p.merchant_id !== m.id), { merchant_id: m.id, category_id: categoryId }]
-        else rules.push({ pattern: norm(x.merchant), category_id: categoryId })
+        else { const p = norm(x.merchant); rules.splice(0, rules.length, ...rules.filter(y => y.pattern !== p), { pattern: p, category_id: categoryId }) }
         tx.filter(y => y.needs_review && (m ? merchantOf(y.merchant) === m : norm(y.merchant) === norm(x.merchant)))
           .forEach(y => Object.assign(y, { category_id: categoryId, needs_review: false }))
       }
